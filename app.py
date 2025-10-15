@@ -1,5 +1,7 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
+from fastapi.responses import JSONResponse, HTMLResponse  # Add HTMLResponse here
+from fastapi.staticfiles import StaticFiles  # Add this
+from fastapi.templating import Jinja2Templates  # Add this
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 import shutil
@@ -18,6 +20,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# ADD THESE 2 LINES HERE ↓
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -28,14 +34,10 @@ app.add_middleware(
 os.makedirs("uploads", exist_ok=True)
 
 
-@app.get("/")
-async def root():
-    """Health check endpoint"""
-    return {
-        "message": "Smart Resume Screener API",
-        "status": "active",
-        "docs": "/docs"
-    }
+@app.get("/", response_class=HTMLResponse)
+async def home(request: Request):
+    """Serve the frontend"""
+    return templates.TemplateResponse("index.html", {"request": request})
 
 
 @app.post("/upload-resume")

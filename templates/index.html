@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Resume Screener</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Smart Resume Screener</h1>
+            <p class="subtitle">AI-powered resume screening using Gemini</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <h2>Upload Resume</h2>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="jobDescription">Job Description</label>
+                        <textarea 
+                            id="jobDescription" 
+                            name="job_description" 
+                            rows="8" 
+                            placeholder="Paste job description here..."
+                            required
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="resumeFile">Resume (PDF)</label>
+                        <div class="file-input-wrapper">
+                            <input 
+                                type="file" 
+                                id="resumeFile" 
+                                name="file" 
+                                accept=".pdf"
+                                required
+                            >
+                            <span class="file-name">No file chosen</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="uploadBtn">
+                        <span class="btn-text">Analyze Resume</span>
+                        <span class="loader" style="display: none;"></span>
+                    </button>
+                </form>
+
+                <!-- Result Card -->
+                <div id="resultCard" class="result-card" style="display: none;">
+                    <div class="result-header">
+                        <h3 id="candidateName">Candidate Name</h3>
+                        <div class="score-badge" id="scoreBadge">0.0</div>
+                    </div>
+                    
+                    <div class="result-section">
+                        <h4>📊 Structured Data</h4>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="label">Experience:</span>
+                                <span id="experience">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Education:</span>
+                                <span id="education">-</span>
+                            </div>
+                        </div>
+                        <div class="skills-container">
+                            <span class="label">Skills:</span>
+                            <div id="skillsList" class="skills-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="result-section">
+                        <h4>💡 Justification</h4>
+                        <p id="justification"></p>
+                    </div>
+
+                    <div class="result-section">
+                        <h4>✅ Strengths</h4>
+                        <ul id="strengthsList" class="list-items"></ul>
+                    </div>
+
+                    <div class="result-section">
+                        <h4>⚠️ Gaps</h4>
+                        <ul id="gapsList" class="list-items"></ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Shortlisted Candidates Section -->
+            <section class="shortlist-section">
+                <div class="section-header">
+                    <h2>Shortlisted Candidates</h2>
+                    <div class="filter-controls">
+                        <label for="minScore">Min Score:</label>
+                        <input type="number" id="minScore" value="6.0" min="0" max="10" step="0.5">
+                        <button onclick="loadShortlisted()" class="btn-secondary">Refresh</button>
+                    </div>
+                </div>
+                
+                <div id="shortlistedList" class="candidates-list">
+                    <p class="empty-state">No candidates yet. Upload resumes to get started.</p>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
