@@ -1,15 +1,36 @@
-// File input display
-document.getElementById('resumeFile').addEventListener('change', function(e) {
-    const fileName = e.target.files[0]?.name || 'No file chosen';
-    document.querySelector('.file-name').textContent = fileName;
+// Toggle between text and file input
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const target = this.dataset.target;
+        const parent = this.closest('.form-group');
+        
+        // Update button states
+        parent.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        
+        // Show/hide input modes
+        parent.querySelectorAll('.input-mode').forEach(mode => {
+            mode.style.display = 'none';
+        });
+        document.getElementById(target).style.display = 'block';
+    });
 });
 
-// Upload form handler
+// File input display handlers
+document.getElementById('resumeFileInput')?.addEventListener('change', function(e) {
+    const fileName = e.target.files[0]?.name || 'No file chosen';
+    document.getElementById('resumeFileName').textContent = fileName;
+});
+
+document.getElementById('jobDescriptionFile')?.addEventListener('change', function(e) {
+    const fileName = e.target.files[0]?.name || 'No file chosen';
+    this.nextElementSibling.textContent = fileName;
+});
+
+// Upload form handler with dual input support
 document.getElementById('uploadForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const form = e.target;
-    const formData = new FormData(form);
     const uploadBtn = document.getElementById('uploadBtn');
     const btnText = uploadBtn.querySelector('.btn-text');
     const loader = uploadBtn.querySelector('.loader');
@@ -20,6 +41,40 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
     loader.style.display = 'inline-block';
     
     try {
+        const formData = new FormData();
+        
+        // Handle Job Description (text OR file)
+        const jdTextActive = document.getElementById('jdText').style.display !== 'none';
+        if (jdTextActive) {
+            const jdText = document.getElementById('jobDescriptionText').value.trim();
+            if (!jdText) {
+                throw new Error('Please enter a job description');
+            }
+            formData.append('job_description', jdText);
+        } else {
+            const jdFile = document.getElementById('jobDescriptionFile').files[0];
+            if (!jdFile) {
+                throw new Error('Please upload a job description file');
+            }
+            formData.append('job_description_file', jdFile);
+        }
+        
+        // Handle Resume (file OR text)
+        const resumeFileActive = document.getElementById('resumeFile').style.display !== 'none';
+        if (resumeFileActive) {
+            const resumeFile = document.getElementById('resumeFileInput').files[0];
+            if (!resumeFile) {
+                throw new Error('Please upload a resume file');
+            }
+            formData.append('file', resumeFile);
+        } else {
+            const resumeText = document.getElementById('resumeTextInput').value.trim();
+            if (!resumeText) {
+                throw new Error('Please enter resume text');
+            }
+            formData.append('resume_text', resumeText);
+        }
+        
         const response = await fetch('/upload-resume', {
             method: 'POST',
             body: formData
@@ -37,8 +92,9 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
         setTimeout(() => loadShortlisted(), 1000);
         
         // Reset form
-        form.reset();
-        document.querySelector('.file-name').textContent = 'No file chosen';
+        document.getElementById('uploadForm').reset();
+        document.getElementById('resumeFileName').textContent = 'No file chosen';
+        document.querySelectorAll('.file-name').forEach(el => el.textContent = 'No file chosen');
         
     } catch (error) {
         alert('Error: ' + error.message);

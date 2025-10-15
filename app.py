@@ -42,55 +42,83 @@ async def home(request: Request):
 
 @app.post("/upload-resume")
 async def upload_resume(
-    file: UploadFile = File(...), 
-    job_description: str = Form(...)
+    file: UploadFile = File(None),  # Optional file
+    resume_text: str = Form(None),  # Optional text
+    job_description: str = Form(None),  # Optional text
+    job_description_file: UploadFile = File(None)  # Optional file
 ):
     """
     Upload resume and match with job description
-    
-    - **file**: PDF resume file
-    - **job_description**: Job description text
-    
-    Returns match score, justification, strengths, and gaps
+    Accepts both PDF files and plain text for resume and job description
     """
     
-    # Validate file type
-    if not file.filename.endswith('.pdf'):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported")
+    # Validate inputs
+    if not file and not resume_text:
+        raise HTTPException(status_code=400, detail="Please provide either a resume file or resume text")
     
-    # Save uploaded file
-    file_path = f"uploads/{file.filename}"
-    try:
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"File upload failed: {str(e)}")
+    if not job_description and not job_description_file:
+        raise HTTPException(status_code=400, detail="Please provide either job description text or file")
     
     try:
-        # Extract text from PDF
-        resume_text = extract_text_from_pdf(file_path)
+        # Extract resume text
+        if file:
+            # Handle PDF file
+            if not file.filename.endswith('.pdf'):
+                raise HTTPException(status_code=400, detail="Only PDF files are supported")
+            
+            file_path = f"uploads/{file.filename}"
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
+            
+            resume_text_content = extract_text_from_pdf(file_path)
+            filename = file.filename
+        else:
+            # Handle plain text
+            resume_text_content = resume_text
+            filename = "text_resume.txt"
         
-        if not resume_text or len(resume_text) < 50:
-            raise HTTPException(status_code=400, detail="Resume appears empty or unreadable")
+        # Extract job description text
+        if job_description_file:
+            # Handle JD file
+            jd_file_path = f"uploads/jd_{job_description_file.filename}"
+            with open(jd_file_path, "wb") as buffer:
+                shutil.copyfileobj(job_description_file.file, buffer)
+            
+            if job_description_file.filename.endswith('.pdf'):
+                job_description_content = extract_text_from_pdf(jd_file_path)
+            else:
+                # Plain text file
+                with open(jd_file_path, 'r', encoding='utf-8') as f:
+                    job_description_content = f.read()
+        else:
+            # Use text input
+            job_description_content = job_description
+        
+        # Validate content
+        if not resume_text_content or len(resume_text_content) < 50:
+            raise HTTPException(status_code=400, detail="Resume appears empty or too short")
+        
+        if not job_description_content or len(job_description_content) < 20:
+            raise HTTPException(status_code=400, detail="Job description appears empty or too short")
         
         # Extract structured data
-        structured_data = extract_structured_data(resume_text)
+        structured_data = extract_structured_data(resume_text_content)
         
         # Compute LLM match score using Gemini
-        match_result = compute_match_score(resume_text, job_description)
+        match_result = compute_match_score(resume_text_content, job_description_content)
         
         # Extract candidate name
-        candidate_name = extract_name(resume_text)
+        candidate_name = extract_name(resume_text_content)
         
         # Store in database
         db = SessionLocal()
         resume_entry = Resume(
-            filename=file.filename,
+            filename=filename,
             candidate_name=candidate_name,
             skills=structured_data["skills"],
             experience_years=structured_data["experience_years"],
             education=structured_data["education"],
-            raw_text=resume_text[:1000],
+            raw_text=resume_text_content[:1000],
             match_score=match_result["score"],
             justification=match_result["justification"],
             strengths=match_result["strengths"],
@@ -106,7 +134,7 @@ async def upload_resume(
             "success": True,
             "resume_id": resume_id,
             "candidate_name": candidate_name,
-            "filename": file.filename,
+            "filename": filename,
             "structured_data": structured_data,
             "match_analysis": {
                 "score": match_result["score"],

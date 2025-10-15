@@ -342,3 +342,50 @@ input[type="file"]:hover {
     padding: 40px 20px;
     font-style: italic;
 }
+
+/* Input Toggle Styles */
+.input-toggle {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.toggle-btn {
+    flex: 1;
+    padding: 10px 20px;
+    border: 2px solid #e0e0e0;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #666;
+    transition: all 0.3s;
+}
+
+.toggle-btn:hover {
+    border-color: #667eea;
+}
+
+.toggle-btn.active {
+    background: #667eea;
+    color: white;
+    border-color: #667eea;
+}
+
+.input-mode {
+    transition: opacity 0.3s;
+}
+
+.file-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px dashed #e0e0e0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.3s;
+    margin-bottom: 8px;
+}
+
+.file-input:hover {
+    border-color: #667eea;
+}
