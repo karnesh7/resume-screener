@@ -3,7 +3,7 @@ import requests
 BASE_URL = "http://localhost:8000"
 
 def test_upload():
-    files = {'file': open('sample_data/resume1.pdf', 'rb')}
+    files = {'file': open('sample_data/resume_1.pdf', 'rb')}
     data = {'job_description': open('sample_job_description.txt').read()}
     
     response = requests.post(f'{BASE_URL}/upload-resume', files=files, data=data)

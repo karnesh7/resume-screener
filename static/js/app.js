@@ -233,3 +233,85 @@ function createCandidateCard(candidate) {
 document.addEventListener('DOMContentLoaded', () => {
     loadShortlisted();
 });
+
+// Update stats dashboard
+async function updateStats() {
+    try {
+        // Check if stats elements exist
+        if (!document.getElementById('totalResumes')) {
+            console.log('Stats dashboard not found, skipping...');
+            return;
+        }
+        
+        const response = await fetch('/shortlisted?min_score=0');
+        const data = await response.json();
+        
+        const candidates = data.candidates;
+        const total = candidates.length;
+        
+        // Get current min score from input field (DYNAMIC NOW!)
+        const currentMinScore = parseFloat(document.getElementById('minScore').value) || 6.0;
+        const shortlisted = candidates.filter(c => c.score >= currentMinScore).length;
+        
+        const avgScore = total > 0 
+            ? (candidates.reduce((sum, c) => sum + c.score, 0) / total).toFixed(1)
+            : '0.0';
+        const topScore = total > 0 
+            ? Math.max(...candidates.map(c => c.score)).toFixed(1)
+            : '0.0';
+        
+        // Animate numbers
+        animateValue('totalResumes', 0, total, 1000);
+        animateValue('avgScore', 0, parseFloat(avgScore), 1000, 1);
+        animateValue('shortlistedCount', 0, shortlisted, 1000);
+        animateValue('topScore', 0, parseFloat(topScore), 1000, 1);
+        
+    } catch (error) {
+        console.error('Error updating stats:', error);
+    }
+}
+
+
+// Animate number counting (FIXED)
+function animateValue(id, start, end, duration, decimals = 0) {
+    const element = document.getElementById(id);
+    if (!element) return; // Safety check
+    
+    // Handle edge case: if start equals end
+    if (start === end) {
+        element.textContent = end.toFixed(decimals);
+        return;
+    }
+    
+    const range = end - start;
+    const increment = range / (duration / 16);
+    let current = start;
+    const startTime = Date.now();
+    
+    const timer = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        
+        if (elapsed >= duration) {
+            // Force final value and stop
+            element.textContent = end.toFixed(decimals);
+            clearInterval(timer);
+            return;
+        }
+        
+        current += increment;
+        element.textContent = current.toFixed(decimals);
+    }, 16);
+}
+
+// Update the loadShortlisted function to also update stats
+const originalLoadShortlisted = loadShortlisted;
+loadShortlisted = async function() {
+    await originalLoadShortlisted();
+    await updateStats();
+}
+
+// Update stats on page load
+document.addEventListener('DOMContentLoaded', () => {
+    loadShortlisted();
+    updateStats();
+});
