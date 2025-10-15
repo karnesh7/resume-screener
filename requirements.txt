@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pymupdf
+python-multipart
+openai
+python-dotenv
+sqlalchemy
+pydantic
+pdfplumber
+numpy
+scikit-learn
+requests
+google-genai
