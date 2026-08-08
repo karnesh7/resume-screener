@@ -11,3 +11,4 @@ numpy
 scikit-learn
 requests
 google-genai
+jinja2
