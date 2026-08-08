@@ -7,11 +7,11 @@ from typing import List
 import shutil
 import os
 from resume_parser import (
-    extract_text_from_pdf, 
-    extract_structured_data, 
+    extract_text_from_pdf,
+    extract_structured_data,
     extract_name
 )
-from llm_scorer import compute_match_score
+from llm_scorer import extract_resume_data, compute_match_score
 from database import SessionLocal, Resume
 
 app = FastAPI(
@@ -101,14 +101,31 @@ async def upload_resume(
         if not job_description_content or len(job_description_content) < 20:
             raise HTTPException(status_code=400, detail="Job description appears empty or too short")
         
-        # Extract structured data
-        structured_data = extract_structured_data(resume_text_content)
-        
-        # Compute LLM match score using Gemini
-        match_result = compute_match_score(resume_text_content, job_description_content)
-        
-        # Extract candidate name
-        candidate_name = extract_name(resume_text_content)
+        # Stage 1: LLM-based structured extraction (fast, cheap model)
+        llm_extracted = extract_resume_data(resume_text_content)
+
+        # Regex-based extraction as fallback for any missing fields
+        regex_data = extract_structured_data(resume_text_content)
+
+        # Merge: LLM wins, regex fills gaps
+        structured_data = {
+            "skills": llm_extracted.get("skills") or regex_data["skills"],
+            "experience_years": llm_extracted.get("experience_years") or regex_data["experience_years"],
+            "education": llm_extracted.get("education") or regex_data["education"],
+            "email": llm_extracted.get("email") or regex_data.get("email", ""),
+            "phone": llm_extracted.get("phone") or regex_data.get("phone", ""),
+            "seniority_level": llm_extracted.get("seniority_level", ""),
+            "work_history_summary": llm_extracted.get("work_history_summary", ""),
+            "projects_summary": llm_extracted.get("projects_summary", ""),
+        }
+
+        # Stage 2: LLM evaluation — pass extracted dict to skip re-running Stage 1
+        match_result = compute_match_score(
+            resume_text_content, job_description_content, extracted=llm_extracted
+        )
+
+        # Candidate name: prefer LLM extraction, fall back to regex
+        candidate_name = llm_extracted.get("candidate_name") or extract_name(resume_text_content)
         
         # Store in database
         db = SessionLocal()
