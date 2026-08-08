@@ -3,179 +3,235 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Resume Screener</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <title>ResumeAI — Smart Resume Screener</title>
+    <meta name="description" content="AI-powered resume screening tool using Gemini. Screen candidates against job descriptions with intelligent scoring and analysis.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v=3">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>🎯 Smart Resume Screener</h1>
-            <p class="subtitle">AI-powered resume screening using Gemini</p>
-        </header>
+<div class="app">
 
-        <div class="main-content">
-            <!-- NEW: Stats Dashboard -->
-            <section class="stats-dashboard">
-                <div class="stat-card">
-                    <div class="stat-icon">📄</div>
-                    <div class="stat-content">
-                        <h3 id="totalResumes">0</h3>
-                        <p>Resumes Analyzed</p>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">⭐</div>
-                    <div class="stat-content">
-                        <h3 id="avgScore">0.0</h3>
-                        <p>Average Score</p>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">✅</div>
-                    <div class="stat-content">
-                        <h3 id="shortlistedCount">0</h3>
-                        <p>Shortlisted</p>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">🎯</div>
-                    <div class="stat-content">
-                        <h3 id="topScore">0.0</h3>
-                        <p>Top Score</p>
-                    </div>
-                </div>
-            </section>
-
-            <div class="two-column-layout">
-                <!-- Upload Section -->
-                <section class="upload-section">
-                    <h2>Upload Resume & Job Description</h2>
-                    <form id="uploadForm" enctype="multipart/form-data">
-                        
-                        <!-- Job Description Input -->
-                        <div class="form-group">
-                            <label>Job Description</label>
-                            <div class="input-toggle">
-                                <button type="button" class="toggle-btn active" data-target="jdText">Text Input</button>
-                                <button type="button" class="toggle-btn" data-target="jdFile">Upload PDF</button>
-                            </div>
-                            
-                            <div id="jdText" class="input-mode active">
-                                <textarea 
-                                    id="jobDescriptionText" 
-                                    name="job_description" 
-                                    rows="8" 
-                                    placeholder="Paste job description here or upload PDF..."
-                                ></textarea>
-                            </div>
-                            
-                            <div id="jdFile" class="input-mode" style="display: none;">
-                                <input 
-                                    type="file" 
-                                    id="jobDescriptionFile" 
-                                    accept=".pdf,.txt"
-                                    class="file-input"
-                                >
-                                <span class="file-name">No file chosen</span>
-                            </div>
-                        </div>
-
-                        <!-- Resume Input -->
-                        <div class="form-group">
-                            <label>Resume</label>
-                            <div class="input-toggle">
-                                <button type="button" class="toggle-btn active" data-target="resumeFile">Upload PDF</button>
-                                <button type="button" class="toggle-btn" data-target="resumeText">Text Input</button>
-                            </div>
-                            
-                            <div id="resumeFile" class="input-mode active">
-                                <input 
-                                    type="file" 
-                                    id="resumeFileInput" 
-                                    name="file" 
-                                    accept=".pdf"
-                                    required
-                                    class="file-input"
-                                >
-                                <span class="file-name" id="resumeFileName">No file chosen</span>
-                            </div>
-                            
-                            <div id="resumeText" class="input-mode" style="display: none;">
-                                <textarea 
-                                    id="resumeTextInput" 
-                                    rows="10" 
-                                    placeholder="Paste resume text here..."
-                                ></textarea>
-                            </div>
-                        </div>
-
-                        <button type="submit" class="btn-primary" id="uploadBtn">
-                            <span class="btn-text">Analyze Resume</span>
-                            <span class="loader" style="display: none;"></span>
-                        </button>
-                    </form>
-
-                    <!-- Result Card -->
-                    <div id="resultCard" class="result-card" style="display: none;">
-                        <div class="result-header">
-                            <h3 id="candidateName">Candidate Name</h3>
-                            <div class="score-badge" id="scoreBadge">0.0</div>
-                        </div>
-                        
-                        <div class="result-section">
-                            <h4>📊 Structured Data</h4>
-                            <div class="info-grid">
-                                <div class="info-item">
-                                    <span class="label">Experience:</span>
-                                    <span id="experience">-</span>
-                                </div>
-                                <div class="info-item">
-                                    <span class="label">Education:</span>
-                                    <span id="education">-</span>
-                                </div>
-                            </div>
-                            <div class="skills-container">
-                                <span class="label">Skills:</span>
-                                <div id="skillsList" class="skills-list"></div>
-                            </div>
-                        </div>
-
-                        <div class="result-section">
-                            <h4>💡 Justification</h4>
-                            <p id="justification"></p>
-                        </div>
-
-                        <div class="result-section">
-                            <h4>✅ Strengths</h4>
-                            <ul id="strengthsList" class="list-items"></ul>
-                        </div>
-
-                        <div class="result-section">
-                            <h4>⚠️ Gaps</h4>
-                            <ul id="gapsList" class="list-items"></ul>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Shortlisted Candidates Section -->
-                <section class="shortlist-section">
-                    <div class="section-header">
-                        <h2>Shortlisted Candidates</h2>
-                        <div class="filter-controls">
-                            <label for="minScore">Min Score:</label>
-                            <input type="number" id="minScore" value="6.0" min="0" max="10" step="0.5">
-                            <button onclick="loadShortlisted()" class="btn-secondary">Refresh</button>
-                        </div>
-                    </div>
-                    
-                    <div id="shortlistedList" class="candidates-list">
-                        <p class="empty-state">No candidates yet. Upload resumes to get started.</p>
-                    </div>
-                </section>
+    <!-- ── Header ─────────────────────────────── -->
+    <header class="header">
+        <div class="header-brand">
+            <div class="brand-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
             </div>
+            <div>
+                <div class="brand-title">ResumeAI</div>
+                <div class="brand-sub">Smart Resume Screener</div>
+            </div>
+        </div>
+        <div class="header-badge">
+            <span class="badge-dot"></span>
+            Powered by Gemini
+        </div>
+    </header>
+
+    <!-- ── Stats Bar ──────────────────────────── -->
+    <div class="stats-bar">
+        <div class="stat-card">
+            <div class="stat-icon-wrap stat-blue">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            </div>
+            <div class="stat-value" id="totalResumes">0</div>
+            <div class="stat-label">Analyzed</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon-wrap stat-violet">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+            </div>
+            <div class="stat-value" id="avgScore">0.0</div>
+            <div class="stat-label">Avg Score</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon-wrap stat-green">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <div class="stat-value" id="shortlistedCount">0</div>
+            <div class="stat-label">Shortlisted</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon-wrap stat-amber">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div class="stat-value" id="topScore">0.0</div>
+            <div class="stat-label">Top Score</div>
         </div>
     </div>
 
-    <script src="/static/js/app.js"></script>
+    <!-- ── Workspace ──────────────────────────── -->
+    <div class="workspace">
+
+        <!-- Left: Input Panel -->
+        <section class="panel panel-input">
+            <div class="panel-header">
+                <div>
+                    <h2>Screen a Candidate</h2>
+                    <p class="panel-desc">Paste or upload to get an AI-powered match score</p>
+                </div>
+            </div>
+
+            <form id="uploadForm" enctype="multipart/form-data">
+
+                <!-- Job Description -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label for="jobDescriptionText">Job Description</label>
+                        <div class="input-toggle">
+                            <button type="button" class="toggle-btn active" data-target="jdText">Paste text</button>
+                            <button type="button" class="toggle-btn" data-target="jdFile">Upload PDF</button>
+                        </div>
+                    </div>
+                    <div id="jdText" class="input-mode active">
+                        <textarea id="jobDescriptionText" name="job_description" rows="7"
+                            placeholder="Paste the job description here…"></textarea>
+                    </div>
+                    <div id="jdFile" class="input-mode" style="display:none;">
+                        <div class="drop-zone" id="jdDropZone">
+                            <svg class="drop-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            <p class="drop-text">Drop PDF here or <span class="drop-link">browse</span></p>
+                            <p class="drop-hint">PDF or TXT accepted</p>
+                            <input type="file" id="jobDescriptionFile" accept=".pdf,.txt" class="drop-input">
+                        </div>
+                        <div class="file-preview" id="jdFilePreview" style="display:none;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span id="jdFileName">No file chosen</span>
+                            <button type="button" class="file-remove" onclick="clearFile('jd')">×</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resume -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label>Resume</label>
+                        <div class="input-toggle">
+                            <button type="button" class="toggle-btn active" data-target="resumeFile">Upload PDF</button>
+                            <button type="button" class="toggle-btn" data-target="resumeText">Paste text</button>
+                        </div>
+                    </div>
+                    <div id="resumeFile" class="input-mode active">
+                        <div class="drop-zone" id="resumeDropZone">
+                            <svg class="drop-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            <p class="drop-text">Drop resume PDF here or <span class="drop-link">browse</span></p>
+                            <p class="drop-hint">PDF files only</p>
+                            <input type="file" id="resumeFileInput" name="file" accept=".pdf" class="drop-input">
+                        </div>
+                        <div class="file-preview" id="resumeFilePreview" style="display:none;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span id="resumeFileName">No file chosen</span>
+                            <button type="button" class="file-remove" onclick="clearFile('resume')">×</button>
+                        </div>
+                    </div>
+                    <div id="resumeText" class="input-mode" style="display:none;">
+                        <textarea id="resumeTextInput" rows="8" placeholder="Paste resume text here…"></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-analyze" id="uploadBtn">
+                    <span class="btn-text">Analyze Resume</span>
+                    <span class="loader" style="display:none;"></span>
+                    <svg class="btn-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </button>
+            </form>
+
+            <!-- Result Card -->
+            <div id="resultCard" class="result-card" style="display:none;">
+                <div class="result-top">
+                    <div class="result-identity">
+                        <div class="result-avatar" id="resultAvatar">?</div>
+                        <div class="result-identity-text">
+                            <div class="result-name" id="candidateName">Candidate</div>
+                            <div class="result-meta">
+                                <span id="experience">—</span>
+                                <span class="meta-sep">·</span>
+                                <span id="education">—</span>
+                                <span class="seniority-chip" id="seniorityChip" style="display:none;"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="score-ring-wrap">
+                        <svg class="score-ring" width="72" height="72" viewBox="0 0 72 72">
+                            <circle class="ring-bg" cx="36" cy="36" r="28"/>
+                            <circle class="ring-fill" id="scoreRingFill" cx="36" cy="36" r="28"/>
+                        </svg>
+                        <div class="score-ring-text" id="scoreBadge">—</div>
+                    </div>
+                </div>
+
+                <div class="result-body">
+                    <div class="result-section">
+                        <div class="section-label">Skills Detected</div>
+                        <div id="skillsList" class="skills-list"></div>
+                    </div>
+                    <div class="result-section">
+                        <div class="section-label">Work History</div>
+                        <p class="result-text muted" id="workHistory"></p>
+                    </div>
+                    <div class="result-section">
+                        <div class="section-label">AI Assessment</div>
+                        <p class="result-text" id="justification"></p>
+                    </div>
+                    <div class="result-cols">
+                        <div class="result-section">
+                            <div class="section-label label-green">Strengths</div>
+                            <ul id="strengthsList" class="verdict-list verdict-success"></ul>
+                        </div>
+                        <div class="result-section">
+                            <div class="section-label label-red">Gaps</div>
+                            <ul id="gapsList" class="verdict-list verdict-danger"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right: Leaderboard Panel -->
+        <section class="panel panel-output">
+            <div class="panel-header">
+                <div>
+                    <h2>Candidate Leaderboard</h2>
+                    <p class="panel-desc">Ranked by match score</p>
+                </div>
+                <div class="filter-pill">
+                    <label for="minScore">Min</label>
+                    <input type="number" id="minScore" value="6.0" min="0" max="10" step="0.5">
+                    <button onclick="loadShortlisted()" class="filter-refresh" title="Refresh list">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="shortlistedList" class="candidates-list">
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <p>No candidates yet</p>
+                    <span>Upload resumes to get started</span>
+                </div>
+            </div>
+        </section>
+
+    </div><!-- /workspace -->
+</div><!-- /app -->
+
+<div id="toastContainer" class="toast-container"></div>
+<script src="/static/js/app.js"></script>
 </body>
 </html>

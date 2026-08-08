@@ -1,317 +1,366 @@
-// Toggle between text and file input
+// ================================================
+// Utilities
+// ================================================
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `<div class="toast-dot"></div><span>${message}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.add('toast-out');
+        setTimeout(() => toast.remove(), 320);
+    }, 3500);
+}
+
+function getInitials(name) {
+    return (name || '?').split(' ').slice(0, 2)
+        .map(w => w[0] || '').join('').toUpperCase() || '?';
+}
+
+const AVATAR_PALETTE = ['#7c3aed','#2563eb','#059669','#b45309','#be185d','#0891b2','#4f46e5'];
+function avatarColor(name) {
+    let h = 0;
+    for (const c of (name || '')) h = c.charCodeAt(0) + ((h << 5) - h);
+    return AVATAR_PALETTE[Math.abs(h) % AVATAR_PALETTE.length];
+}
+
+function scoreColor(score) {
+    if (score >= 7.5) return 'var(--green)';
+    if (score >= 5)   return 'var(--amber)';
+    return 'var(--red)';
+}
+
+/* ═══════════════════════════════════════════
+   Input Mode Toggle
+═══════════════════════════════════════════ */
 document.querySelectorAll('.toggle-btn').forEach(btn => {
-    btn.addEventListener('click', function() {
+    btn.addEventListener('click', function () {
         const target = this.dataset.target;
-        const parent = this.closest('.form-group');
-        
-        // Update button states
-        parent.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+        const group = this.closest('.form-group');
+        group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
         this.classList.add('active');
-        
-        // Show/hide input modes
-        parent.querySelectorAll('.input-mode').forEach(mode => {
-            mode.style.display = 'none';
-        });
+        group.querySelectorAll('.input-mode').forEach(m => (m.style.display = 'none'));
         document.getElementById(target).style.display = 'block';
     });
 });
 
-// File input display handlers
-document.getElementById('resumeFileInput')?.addEventListener('change', function(e) {
-    const fileName = e.target.files[0]?.name || 'No file chosen';
-    document.getElementById('resumeFileName').textContent = fileName;
-});
+/* ═══════════════════════════════════════════
+   Drag & Drop
+═══════════════════════════════════════════ */
+function setupDropZone(zoneId, inputId, previewId, fileNameId) {
+    const zone  = document.getElementById(zoneId);
+    const input = document.getElementById(inputId);
+    if (!zone || !input) return;
 
-document.getElementById('jobDescriptionFile')?.addEventListener('change', function(e) {
-    const fileName = e.target.files[0]?.name || 'No file chosen';
-    this.nextElementSibling.textContent = fileName;
-});
+    zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file) attachFile(file, previewId, fileNameId, zone);
+    });
+    input.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (file) attachFile(file, previewId, fileNameId, zone);
+    });
+}
 
-// Upload form handler with dual input support
-document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+function attachFile(file, previewId, fileNameId, zone) {
+    document.getElementById(fileNameId).textContent = file.name;
+    document.getElementById(previewId).style.display = 'flex';
+    zone.style.display = 'none';
+}
+
+function clearFile(type) {
+    if (type === 'jd') {
+        document.getElementById('jdFilePreview').style.display = 'none';
+        document.getElementById('jdDropZone').style.display    = 'block';
+        document.getElementById('jobDescriptionFile').value    = '';
+    } else {
+        document.getElementById('resumeFilePreview').style.display = 'none';
+        document.getElementById('resumeDropZone').style.display    = 'block';
+        document.getElementById('resumeFileInput').value           = '';
+    }
+}
+
+setupDropZone('jdDropZone',     'jobDescriptionFile', 'jdFilePreview',     'jdFileName');
+setupDropZone('resumeDropZone', 'resumeFileInput',    'resumeFilePreview', 'resumeFileName');
+
+/* ═══════════════════════════════════════════
+   Score Ring
+═══════════════════════════════════════════ */
+function animateScoreRing(score) {
+    const fill = document.getElementById('scoreRingFill');
+    const text = document.getElementById('scoreBadge');
+    const circ = 175.9; // 2 * π * 28
+    fill.style.strokeDashoffset = circ * (1 - score / 10);
+    fill.style.stroke = scoreColor(score);
+    text.textContent  = score.toFixed(1);
+    text.style.color  = scoreColor(score);
+}
+
+/* ═══════════════════════════════════════════
+   Display Analysis Result
+═══════════════════════════════════════════ */
+function displayResult(data) {
+    const analysis = data.match_analysis;
+    const sd       = data.structured_data;
+    const name     = data.candidate_name || 'Unknown';
+
+    // Avatar
+    const avatar = document.getElementById('resultAvatar');
+    avatar.textContent   = getInitials(name);
+    avatar.style.background = avatarColor(name);
+
+    document.getElementById('candidateName').textContent = name;
+
+    // Meta row
+    document.getElementById('experience').textContent =
+        sd.experience_years > 0 ? `${sd.experience_years} yrs exp` : 'Exp. N/A';
+    document.getElementById('education').textContent = sd.education || 'Education N/A';
+
+    const chip = document.getElementById('seniorityChip');
+    if (sd.seniority_level) {
+        chip.textContent  = sd.seniority_level;
+        chip.style.display = 'inline';
+    } else {
+        chip.style.display = 'none';
+    }
+
+    // Score ring
+    animateScoreRing(analysis.score);
+
+    // Skills
+    const skillsEl = document.getElementById('skillsList');
+    skillsEl.innerHTML = '';
+    if (sd.skills && sd.skills.length) {
+        sd.skills.forEach(s => {
+            const tag = document.createElement('span');
+            tag.className   = 'skill-tag';
+            tag.textContent = s;
+            skillsEl.appendChild(tag);
+        });
+    } else {
+        skillsEl.innerHTML = '<span style="color:var(--text-dim);font-size:.8rem;">None detected</span>';
+    }
+
+    // Work history
+    document.getElementById('workHistory').textContent =
+        sd.work_history_summary || 'No work history summary available.';
+
+    // Justification
+    document.getElementById('justification').textContent = analysis.justification;
+
+    // Strengths
+    const sl = document.getElementById('strengthsList');
+    sl.innerHTML = '';
+    (analysis.strengths || []).forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = s;
+        sl.appendChild(li);
+    });
+
+    // Gaps
+    const gl = document.getElementById('gapsList');
+    gl.innerHTML = '';
+    (analysis.gaps || []).forEach(g => {
+        const li = document.createElement('li');
+        li.textContent = g;
+        gl.appendChild(li);
+    });
+
+    const card = document.getElementById('resultCard');
+    card.style.display = 'block';
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ═══════════════════════════════════════════
+   Form Submit
+═══════════════════════════════════════════ */
+document.getElementById('uploadForm').addEventListener('submit', async e => {
     e.preventDefault();
-    
-    const uploadBtn = document.getElementById('uploadBtn');
-    const btnText = uploadBtn.querySelector('.btn-text');
-    const loader = uploadBtn.querySelector('.loader');
-    
-    // Show loading state
-    uploadBtn.disabled = true;
-    btnText.textContent = 'Analyzing...';
-    loader.style.display = 'inline-block';
-    
+
+    const btn     = document.getElementById('uploadBtn');
+    const btnText = btn.querySelector('.btn-text');
+    const loader  = btn.querySelector('.loader');
+    const btnIcon = btn.querySelector('.btn-icon');
+
+    btn.disabled           = true;
+    btnText.textContent    = 'Analyzing…';
+    loader.style.display   = 'inline-block';
+    btnIcon.style.display  = 'none';
+
     try {
         const formData = new FormData();
-        
-        // Handle Job Description (text OR file)
+
+        // Job description
         const jdTextActive = document.getElementById('jdText').style.display !== 'none';
         if (jdTextActive) {
-            const jdText = document.getElementById('jobDescriptionText').value.trim();
-            if (!jdText) {
-                throw new Error('Please enter a job description');
-            }
-            formData.append('job_description', jdText);
+            const txt = document.getElementById('jobDescriptionText').value.trim();
+            if (!txt) throw new Error('Please enter a job description');
+            formData.append('job_description', txt);
         } else {
-            const jdFile = document.getElementById('jobDescriptionFile').files[0];
-            if (!jdFile) {
-                throw new Error('Please upload a job description file');
-            }
-            formData.append('job_description_file', jdFile);
+            const file = document.getElementById('jobDescriptionFile').files[0];
+            if (!file) throw new Error('Please upload a job description file');
+            formData.append('job_description_file', file);
         }
-        
-        // Handle Resume (file OR text)
+
+        // Resume
         const resumeFileActive = document.getElementById('resumeFile').style.display !== 'none';
         if (resumeFileActive) {
-            const resumeFile = document.getElementById('resumeFileInput').files[0];
-            if (!resumeFile) {
-                throw new Error('Please upload a resume file');
-            }
-            formData.append('file', resumeFile);
+            const file = document.getElementById('resumeFileInput').files[0];
+            if (!file) throw new Error('Please upload a resume PDF');
+            formData.append('file', file);
         } else {
-            const resumeText = document.getElementById('resumeTextInput').value.trim();
-            if (!resumeText) {
-                throw new Error('Please enter resume text');
-            }
-            formData.append('resume_text', resumeText);
+            const txt = document.getElementById('resumeTextInput').value.trim();
+            if (!txt) throw new Error('Please enter resume text');
+            formData.append('resume_text', txt);
         }
-        
-        const response = await fetch('/upload-resume', {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.detail || 'Upload failed');
+
+        const res = await fetch('/upload-resume', { method: 'POST', body: formData });
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || 'Upload failed');
         }
-        
-        const data = await response.json();
+
+        const data = await res.json();
         displayResult(data);
-        
-        // Refresh shortlisted candidates
-        setTimeout(() => loadShortlisted(), 1000);
-        
-        // Reset form
-        document.getElementById('uploadForm').reset();
-        document.getElementById('resumeFileName').textContent = 'No file chosen';
-        document.querySelectorAll('.file-name').forEach(el => el.textContent = 'No file chosen');
-        
-    } catch (error) {
-        alert('Error: ' + error.message);
+        showToast(
+            `${data.candidate_name} — ${data.match_analysis.score.toFixed(1)}/10`,
+            'success'
+        );
+
+        // Refresh leaderboard after a short delay
+        setTimeout(loadShortlisted, 800);
+
+        // Reset file inputs
+        clearFile('jd');
+        clearFile('resume');
+
+    } catch (err) {
+        showToast(err.message, 'error');
     } finally {
-        uploadBtn.disabled = false;
-        btnText.textContent = 'Analyze Resume';
-        loader.style.display = 'none';
+        btn.disabled           = false;
+        btnText.textContent    = 'Analyze Resume';
+        loader.style.display   = 'none';
+        btnIcon.style.display  = 'inline';
     }
 });
 
-// Display analysis result
-function displayResult(data) {
-    const resultCard = document.getElementById('resultCard');
-    const matchAnalysis = data.match_analysis;
-    const structuredData = data.structured_data;
-    
-    // Show result card
-    resultCard.style.display = 'block';
-    resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    
-    // Set candidate name
-    document.getElementById('candidateName').textContent = data.candidate_name;
-    
-    // Set score with color coding
-    const scoreBadge = document.getElementById('scoreBadge');
-    scoreBadge.textContent = matchAnalysis.score.toFixed(1);
-    scoreBadge.className = 'score-badge';
-    if (matchAnalysis.score >= 7.5) {
-        scoreBadge.classList.add('high');
-    } else if (matchAnalysis.score >= 5) {
-        scoreBadge.classList.add('medium');
-    } else {
-        scoreBadge.classList.add('low');
-    }
-    
-    // Set structured data
-    document.getElementById('experience').textContent = 
-        structuredData.experience_years > 0 
-            ? `${structuredData.experience_years} years` 
-            : 'Not specified';
-    document.getElementById('education').textContent = structuredData.education;
-    
-    // Display skills
-    const skillsList = document.getElementById('skillsList');
-    skillsList.innerHTML = '';
-    if (structuredData.skills && structuredData.skills.length > 0) {
-        structuredData.skills.forEach(skill => {
-            const skillTag = document.createElement('span');
-            skillTag.className = 'skill-tag';
-            skillTag.textContent = skill;
-            skillsList.appendChild(skillTag);
-        });
-    } else {
-        skillsList.innerHTML = '<span style="color: #999;">No skills extracted</span>';
-    }
-    
-    // Set justification
-    document.getElementById('justification').textContent = matchAnalysis.justification;
-    
-    // Set strengths
-    const strengthsList = document.getElementById('strengthsList');
-    strengthsList.innerHTML = '';
-    matchAnalysis.strengths.forEach(strength => {
-        const li = document.createElement('li');
-        li.textContent = strength;
-        strengthsList.appendChild(li);
-    });
-    
-    // Set gaps
-    const gapsList = document.getElementById('gapsList');
-    gapsList.innerHTML = '';
-    matchAnalysis.gaps.forEach(gap => {
-        const li = document.createElement('li');
-        li.textContent = gap;
-        gapsList.appendChild(li);
-    });
-}
-
-// Load shortlisted candidates
-async function loadShortlisted() {
-    const minScore = document.getElementById('minScore').value;
-    
-    try {
-        const response = await fetch(`/shortlisted?min_score=${minScore}`);
-        const data = await response.json();
-        
-        const listContainer = document.getElementById('shortlistedList');
-        
-        if (data.candidates.length === 0) {
-            listContainer.innerHTML = '<p class="empty-state">No candidates match the criteria.</p>';
-            return;
-        }
-        
-        listContainer.innerHTML = '';
-        data.candidates.forEach(candidate => {
-            const card = createCandidateCard(candidate);
-            listContainer.appendChild(card);
-        });
-        
-    } catch (error) {
-        console.error('Error loading shortlisted candidates:', error);
-    }
-}
-
-// Create candidate card element
-function createCandidateCard(candidate) {
-    const card = document.createElement('div');
+/* ═══════════════════════════════════════════
+   Candidate Card
+═══════════════════════════════════════════ */
+function createCandidateCard(candidate, rank) {
+    const card    = document.createElement('div');
     card.className = 'candidate-card';
-    
-    const skillsHTML = candidate.skills.slice(0, 5).map(skill => 
-        `<span class="skill-tag">${skill}</span>`
-    ).join('');
-    
+
+    const initials  = getInitials(candidate.candidate_name);
+    const bgColor   = avatarColor(candidate.candidate_name);
+    const color     = scoreColor(candidate.score);
+    const barWidth  = `${Math.round(candidate.score * 10)}%`;
+    const exp       = candidate.experience_years > 0 ? `${candidate.experience_years} yrs` : '—';
+    const edu       = candidate.education || '—';
+
+    let rankClass = '';
+    if (rank === 1) rankClass = 'rank-1';
+    else if (rank === 2) rankClass = 'rank-2';
+    else if (rank === 3) rankClass = 'rank-3';
+
+    const chips = (candidate.skills || []).slice(0, 4)
+        .map(s => `<span class="skill-tag">${s}</span>`).join('');
+
     card.innerHTML = `
-        <div class="candidate-header">
-            <span class="candidate-name">${candidate.candidate_name}</span>
-            <span class="candidate-score">${candidate.score}</span>
+        <div class="candidate-rank ${rankClass}">#${rank}</div>
+        <div class="candidate-top">
+            <div class="candidate-avatar" style="background:${bgColor}">${initials}</div>
+            <div class="candidate-info-block">
+                <div class="candidate-name-text">${candidate.candidate_name}</div>
+                <div class="candidate-sub">${exp} · ${edu}</div>
+            </div>
         </div>
-        <div class="candidate-info">
-            <strong>File:</strong> ${candidate.filename}
+        <div class="score-bar-row">
+            <div class="score-bar-bg">
+                <div class="score-bar-fill" style="width:${barWidth}; background:${color};"></div>
+            </div>
+            <span class="score-num" style="color:${color}">${candidate.score.toFixed(1)}</span>
         </div>
-        <div class="candidate-info">
-            <strong>Experience:</strong> ${candidate.experience_years} years | 
-            <strong>Education:</strong> ${candidate.education}
-        </div>
-        <div class="candidate-info">
-            <strong>Justification:</strong> ${candidate.justification}
-        </div>
-        ${skillsHTML ? `<div class="candidate-skills">${skillsHTML}</div>` : ''}
+        ${chips ? `<div class="candidate-chips">${chips}</div>` : ''}
     `;
-    
+
     return card;
 }
 
-// Load shortlisted candidates on page load
-document.addEventListener('DOMContentLoaded', () => {
-    loadShortlisted();
-});
+/* ═══════════════════════════════════════════
+   Load Leaderboard + Update Stats
+═══════════════════════════════════════════ */
+async function loadShortlisted() {
+    const minScore = parseFloat(document.getElementById('minScore').value) || 0;
 
-// Update stats dashboard
-async function updateStats() {
     try {
-        // Check if stats elements exist
-        if (!document.getElementById('totalResumes')) {
-            console.log('Stats dashboard not found, skipping...');
-            return;
+        // Fetch all candidates (min=0) so we can compute stats and filter locally
+        const res  = await fetch('/shortlisted?min_score=0');
+        const data = await res.json();
+        const all  = data.candidates || [];
+        const shown = all.filter(c => c.score >= minScore);
+
+        // Update leaderboard list
+        const list = document.getElementById('shortlistedList');
+        if (!shown.length) {
+            list.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">
+                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <p>No candidates match</p>
+                    <span>Try lowering the minimum score</span>
+                </div>`;
+        } else {
+            list.innerHTML = '';
+            shown.forEach((c, i) => list.appendChild(createCandidateCard(c, i + 1)));
         }
-        
-        const response = await fetch('/shortlisted?min_score=0');
-        const data = await response.json();
-        
-        const candidates = data.candidates;
-        const total = candidates.length;
-        
-        // Get current min score from input field (DYNAMIC NOW!)
-        const currentMinScore = parseFloat(document.getElementById('minScore').value) || 6.0;
-        const shortlisted = candidates.filter(c => c.score >= currentMinScore).length;
-        
-        const avgScore = total > 0 
-            ? (candidates.reduce((sum, c) => sum + c.score, 0) / total).toFixed(1)
-            : '0.0';
-        const topScore = total > 0 
-            ? Math.max(...candidates.map(c => c.score)).toFixed(1)
-            : '0.0';
-        
-        // Animate numbers
-        animateValue('totalResumes', 0, total, 1000);
-        animateValue('avgScore', 0, parseFloat(avgScore), 1000, 1);
-        animateValue('shortlistedCount', 0, shortlisted, 1000);
-        animateValue('topScore', 0, parseFloat(topScore), 1000, 1);
-        
-    } catch (error) {
-        console.error('Error updating stats:', error);
+
+        // Update stat counters
+        const total = all.length;
+        const shortlisted = shown.length;
+        const avg = total > 0
+            ? all.reduce((s, c) => s + c.score, 0) / total : 0;
+        const top = total > 0
+            ? Math.max(...all.map(c => c.score)) : 0;
+
+        animateCounter('totalResumes',     total,       0);
+        animateCounter('avgScore',         avg,         1);
+        animateCounter('shortlistedCount', shortlisted, 0);
+        animateCounter('topScore',         top,         1);
+
+    } catch (err) {
+        console.error('Error loading candidates:', err);
     }
 }
 
+/* ═══════════════════════════════════════════
+   Counter Animation (rAF-based)
+═══════════════════════════════════════════ */
+function animateCounter(id, end, decimals = 0, duration = 750) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const start     = parseFloat(el.textContent) || 0;
+    if (start === end) { el.textContent = end.toFixed(decimals); return; }
+    const startTime = performance.now();
 
-// Animate number counting (FIXED)
-function animateValue(id, start, end, duration, decimals = 0) {
-    const element = document.getElementById(id);
-    if (!element) return; // Safety check
-    
-    // Handle edge case: if start equals end
-    if (start === end) {
-        element.textContent = end.toFixed(decimals);
-        return;
+    function tick(now) {
+        const p      = Math.min((now - startTime) / duration, 1);
+        const eased  = p < 0.5 ? 2*p*p : -1+(4-2*p)*p; // ease-in-out quad
+        el.textContent = (start + (end - start) * eased).toFixed(decimals);
+        if (p < 1) requestAnimationFrame(tick);
     }
-    
-    const range = end - start;
-    const increment = range / (duration / 16);
-    let current = start;
-    const startTime = Date.now();
-    
-    const timer = setInterval(() => {
-        const elapsed = Date.now() - startTime;
-        
-        if (elapsed >= duration) {
-            // Force final value and stop
-            element.textContent = end.toFixed(decimals);
-            clearInterval(timer);
-            return;
-        }
-        
-        current += increment;
-        element.textContent = current.toFixed(decimals);
-    }, 16);
+    requestAnimationFrame(tick);
 }
 
-// Update the loadShortlisted function to also update stats
-const originalLoadShortlisted = loadShortlisted;
-loadShortlisted = async function() {
-    await originalLoadShortlisted();
-    await updateStats();
-}
-
-// Update stats on page load
-document.addEventListener('DOMContentLoaded', () => {
-    loadShortlisted();
-    updateStats();
-});
+/* ═══════════════════════════════════════════
+   Init
+═══════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', loadShortlisted);
