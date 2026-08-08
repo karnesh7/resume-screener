@@ -1,6 +1,7 @@
 import fitz  # PyMuPDF
 import re
 from typing import Dict, List
+import datetime
 
 def extract_text_from_pdf(pdf_path: str) -> str:
     """Extract text from PDF with error handling"""
@@ -8,7 +9,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         doc = fitz.open(pdf_path)
         text = ""
         for page in doc:
-            text += page.get_text()
+            text += page.get_text() + "\n"
         doc.close()
         return text.strip()
     except Exception as e:
@@ -27,78 +28,128 @@ def extract_structured_data(text: str) -> Dict:
 
 
 def extract_skills(text: str) -> List[str]:
-    """Extract technical skills using comprehensive keyword list"""
-    # Expanded skill keywords for better matching
-    skill_keywords = [
+    """Extract technical skills using word boundary matching"""
+    skill_definitions = [
         # Programming languages
-        'python', 'java', 'javascript', 'typescript', 'c++', 'c#', 'ruby',
-        'php', 'swift', 'kotlin', 'go', 'rust', 'scala',
-        # Web frameworks
-        'react', 'angular', 'vue', 'node.js', 'express', 'django', 'flask',
-        'fastapi', 'spring', 'asp.net',
-        # Databases
-        'sql', 'mysql', 'postgresql', 'mongodb', 'redis', 'dynamodb',
-        'oracle', 'cassandra',
+        ('Python', r'\bpython\b'),
+        ('Java', r'\bjava\b'),
+        ('JavaScript', r'\b(?:javascript|js)\b'),
+        ('TypeScript', r'\b(?:typescript|ts)\b'),
+        ('C++', r'\bc\+\+\b'),
+        ('C#', r'\bc#\b'),
+        ('Go', r'\b(?:golang|go)\b'),
+        ('Rust', r'\brust\b'),
+        ('Ruby', r'\bruby\b'),
+        ('PHP', r'\bphp\b'),
+        ('Swift', r'\bswift\b'),
+        ('Kotlin', r'\bkotlin\b'),
+        ('SQL', r'\bsql\b'),
+        # Web Frameworks
+        ('React', r'\breact(?:\.?js)?\b'),
+        ('Angular', r'\bangular\b'),
+        ('Vue', r'\bvue(?:\.?js)?\b'),
+        ('Node.js', r'\bnode(?:\.?js)?\b'),
+        ('Express', r'\bexpress(?:\.?js)?\b'),
+        ('Django', r'\bdjango\b'),
+        ('Flask', r'\bflask\b'),
+        ('FastAPI', r'\bfastapi\b'),
+        ('Spring', r'\bspring(?:\s+boot)?\b'),
+        ('ASP.NET', r'\basp\.net\b'),
+        # Databases & Storage
+        ('PostgreSQL', r'\b(?:postgresql|postgres)\b'),
+        ('MySQL', r'\bmysql\b'),
+        ('MongoDB', r'\bmongodb\b'),
+        ('Redis', r'\bredis\b'),
+        ('SQLite', r'\bsqlite\b'),
+        ('DynamoDB', r'\bdynamodb\b'),
         # Cloud & DevOps
-        'aws', 'azure', 'gcp', 'docker', 'kubernetes', 'jenkins', 'ci/cd',
-        'terraform', 'ansible',
+        ('AWS', r'\baws\b|\bamazon\s+web\s+services\b'),
+        ('Azure', r'\bazure\b'),
+        ('GCP', r'\b(?:gcp|google\s+cloud)\b'),
+        ('Docker', r'\bdocker\b'),
+        ('Kubernetes', r'\b(?:kubernetes|k8s)\b'),
+        ('CI/CD', r'\bci\s*/\s*cd\b'),
+        ('Git', r'\bgit\b'),
+        ('Linux', r'\blinux\b'),
         # Data Science & ML
-        'machine learning', 'deep learning', 'tensorflow', 'pytorch',
-        'scikit-learn', 'pandas', 'numpy', 'data analysis',
-        # Other
-        'git', 'agile', 'scrum', 'rest api', 'microservices', 'graphql'
+        ('Machine Learning', r'\bmachine\s+learning\b'),
+        ('Deep Learning', r'\bdeep\s+learning\b'),
+        ('TensorFlow', r'\btensorflow\b'),
+        ('PyTorch', r'\bpytorch\b'),
+        ('Scikit-Learn', r'\b(?:scikit-learn|sklearn)\b'),
+        ('Pandas', r'\bpandas\b'),
+        ('NumPy', r'\bnumpy\b'),
+        ('Data Analysis', r'\bdata\s+analysis\b'),
+        # Architecture & Methodologies
+        ('REST API', r'\brest(?:ful)?\s+api\b|\brest\s+apis?\b'),
+        ('GraphQL', r'\bgraphql\b'),
+        ('Microservices', r'\bmicroservices\b'),
+        ('Agile', r'\bagile\b'),
+        ('Scrum', r'\bscrum\b')
     ]
     
-    found_skills = []
-    text_lower = text.lower()
-    
-    for skill in skill_keywords:
-        if skill in text_lower:
-            found_skills.append(skill.title())
-    
-    return list(set(found_skills))  # Remove duplicates
+    found = []
+    for skill_name, pattern in skill_definitions:
+        if re.search(pattern, text, re.IGNORECASE):
+            found.append(skill_name)
+    return found
 
 
 def extract_experience(text: str) -> int:
-    """Extract years of experience from text"""
-    patterns = [
-        r'(\d+)\+?\s*years?\s*of\s*experience',
-        r'experience[:\s]+(\d+)\+?\s*years?',
-        r'(\d+)\+?\s*yrs?\s*experience'
+    """Extract years of experience from explicit mentions or date ranges"""
+    # 1. Check explicit patterns: "X+ years of experience", "X yrs exp", etc.
+    explicit_patterns = [
+        r'(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)(?:\s*of)?\s*(?:experience|exp)?',
+        r'experience[:\s]+(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)'
     ]
-    
-    for pattern in patterns:
+    for pattern in explicit_patterns:
         match = re.search(pattern, text, re.IGNORECASE)
         if match:
-            return int(match.group(1))
+            try:
+                val = float(match.group(1))
+                if 0 < val <= 45:
+                    return round(val)
+            except ValueError:
+                pass
+                
+    # 2. Extract employment date intervals (e.g. 2018 – 2022, 2020 - Present)
+    current_year = datetime.datetime.now().year
+    year_range_pattern = r'\b(20\d\d|19\d\d)\s*(?:–|-|to)\s*(present|current|now|20\d\d)\b'
+    matches = re.findall(year_range_pattern, text, re.IGNORECASE)
     
+    if matches:
+        earliest_start = current_year
+        latest_end = 0
+        for start_str, end_str in matches:
+            start_yr = int(start_str)
+            if end_str.lower() in ('present', 'current', 'now'):
+                end_yr = current_year
+            else:
+                end_yr = int(end_str)
+                
+            if 1990 <= start_yr <= end_yr:
+                earliest_start = min(earliest_start, start_yr)
+                latest_end = max(latest_end, end_yr)
+                
+        if latest_end > 0 and earliest_start < current_year:
+            return max(0, min(latest_end - earliest_start, 40))
+            
     return 0
 
 
 def extract_education(text: str) -> str:
-    """Extract highest education degree"""
-    degrees = {
-        'phd': 'PhD',
-        'ph.d': 'PhD',
-        'doctorate': 'PhD',
-        'master': 'Master\'s',
-        'm.tech': 'M.Tech',
-        'mtech': 'M.Tech',
-        'mba': 'MBA',
-        'ms': 'Master\'s',
-        'bachelor': 'Bachelor\'s',
-        'b.tech': 'B.Tech',
-        'btech': 'B.Tech',
-        'be': 'B.E.',
-        'b.e': 'B.E.',
-        'bsc': 'B.Sc',
-        'b.sc': 'B.Sc'
-    }
+    """Extract highest education degree using word boundaries"""
+    degrees = [
+        ("PhD", r'\b(?:ph\.?d|doctorate|doctor\s+of\s+philosophy)\b'),
+        ("Master's", r'\b(?:master(?:[\'’]s)?|m\.?tech|mba|m\.?s\b|m\.?sc)\b'),
+        ("Bachelor's", r'\b(?:bachelor(?:[\'’]s)?|b\.?tech|b\.?e\b|b\.?sc|b\.?a\b)\b'),
+        ("Associate's", r'\b(?:associate(?:[\'’]s)?|a\.?a\b|a\.?s\b)\b'),
+        ("Diploma", r'\b(?:diploma|high\s+school)\b')
+    ]
     
-    text_lower = text.lower()
-    for key, value in degrees.items():
-        if key in text_lower:
-            return value
+    for degree_name, pattern in degrees:
+        if re.search(pattern, text, re.IGNORECASE):
+            return degree_name
     
     return "Not specified"
 
@@ -114,7 +165,8 @@ def extract_phone(text: str) -> str:
     """Extract phone number"""
     phone_patterns = [
         r'\+?\d{1,3}[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}',
-        r'\d{10}'
+        r'\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b',
+        r'\b\d{10}\b'
     ]
     
     for pattern in phone_patterns:
@@ -126,11 +178,18 @@ def extract_phone(text: str) -> str:
 
 
 def extract_name(text: str) -> str:
-    """Simple name extraction from first non-empty line"""
+    """Extract candidate name cleanly from top lines"""
     lines = [line.strip() for line in text.split('\n') if line.strip()]
-    if lines:
-        first_line = lines[0]
-        # Basic validation: name shouldn't be too long or contain too many special chars
-        if len(first_line) < 50 and first_line.replace(' ', '').isalpha():
-            return first_line
+    for line in lines[:10]:
+        clean = re.sub(r'[^A-Za-z\s\.\-]', '', line).strip()
+        words = clean.split()
+        if 1 <= len(words) <= 4 and 2 <= len(clean) <= 40:
+            lower = clean.lower()
+            ignored_keywords = [
+                'resume', 'curriculum', 'vitae', 'profile', 'education', 
+                'experience', 'email', 'phone', 'contact', 'summary', 
+                'skills', 'objective', 'page', 'linkedin', 'github'
+            ]
+            if not any(k in lower for k in ignored_keywords):
+                return clean
     return "Unknown Candidate"

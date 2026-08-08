@@ -1,6 +1,9 @@
+import os
+import json
+import re
 from google import genai
 from google.genai import types
-import os
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -13,57 +16,65 @@ if not api_key:
 client = genai.Client(api_key=api_key)
 print("Gemini API initialized")
 
+# Fallback model list for high availability
+PREFERRED_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+MODELS_TO_TRY = list(dict.fromkeys([
+    PREFERRED_MODEL,
+    "gemini-2.5-flash",
+    "gemini-2.0-flash"
+]))
+
+
+class MatchAnalysis(BaseModel):
+    score: float = Field(description="Candidate match score from 1.0 to 10.0 based on qualifications vs job description")
+    justification: str = Field(description="Detailed 3-4 sentence justification explaining candidate fit, relevant background, and reasoning for score")
+    strengths: list[str] = Field(description="List of 3 to 6 specific matched skills, technologies, and candidate strengths")
+    gaps: list[str] = Field(description="List of 2 to 5 missing required skills, experience shortfalls, or areas for development")
+
 
 def compute_match_score(resume_text, job_description):
-    """Use Gemini to compute match score with structured output"""
+    """Use Gemini with structured JSON output and automatic model fallback"""
     
-    try:
-        # Optimized prompt for Gemini
-        prompt = f"""You are an expert HR recruiter analyzing candidate-job fit. Analyze the resume against the job description.
+    prompt = f"""You are an expert HR recruitment specialist and senior technical hiring manager.
+Conduct an objective, detailed evaluation of this candidate's resume against the target job description.
 
 Job Description:
 {job_description}
 
-Resume:
-{resume_text[:3000]}
+Resume Content:
+{resume_text[:4000]}
 
-Respond directly in the exact format below (do not include introductory conversation):
-Score: [number from 1-10, where 10 is perfect match]
-Justification: [2-3 sentences explaining the score]
-Strengths:
-- [strength 1]
-- [strength 2]
-- [strength 3]
-Gaps:
-- [gap 1]
-- [gap 2]
+Provide:
+1. Match Score (1.0 to 10.0 scale, where 10 is ideal match).
+2. Justification (3-4 full sentences explaining technical fit, relevance of past experience, and reasoning).
+3. Strengths (3 to 6 bullet points of concrete matched skills, technologies, and achievements).
+4. Gaps (2 to 5 bullet points identifying missing required skills, seniority differences, or missing tools)."""
 
-Be specific and reference actual skills/experience from the resume."""
-
-        # Call Gemini API
-        model_name = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
-        response = client.models.generate_content(
-            model=model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-                max_output_tokens=600,
+    last_error = None
+    for model_name in MODELS_TO_TRY:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=MatchAnalysis,
+                    temperature=0.2,
+                    max_output_tokens=1500,
+                )
             )
-        )
-        
-        # Check if response has text
-        if not response or not response.text:
-            print("WARNING: Empty response from Gemini")
-            return fallback_response()
-        
-        print(f"[OK] Got Gemini response ({len(response.text)} chars)")
-        return parse_llm_response(response.text)
-        
-    except Exception as e:
-        print(f"ERROR in compute_match_score: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return fallback_response(str(e))
+            
+            if response and response.text:
+                print(f"[OK] Response received via {model_name} ({len(response.text)} chars)")
+                return parse_llm_response(response.text)
+                
+        except Exception as e:
+            last_error = str(e)
+            print(f"[Notice] Model {model_name} unavailable ({e}). Trying next fallback model...")
+            continue
+
+    print(f"ERROR: All Gemini models exhausted. Last error: {last_error}")
+    return fallback_response(last_error or "Service temporarily unavailable")
 
 
 def fallback_response(error_msg="API unavailable"):
@@ -71,18 +82,45 @@ def fallback_response(error_msg="API unavailable"):
     return {
         "score": 5.0,
         "justification": f"Analysis pending: {error_msg}",
-        "strengths": ["Resume uploaded successfully", "Data extracted"],
-        "gaps": ["Full analysis pending"]
+        "strengths": ["Resume uploaded successfully", "Structured data extracted"],
+        "gaps": ["Detailed AI analysis could not be completed at this time"]
     }
 
 
 def parse_llm_response(response_text):
-    """Parse Gemini response into structured format"""
-    import re
-    
+    """Parse Gemini response from JSON or structured text fallback"""
     if not response_text or not response_text.strip():
         return fallback_response("Empty response")
     
+    # 1. Try parsing structured JSON
+    try:
+        clean_json = response_text.strip()
+        if clean_json.startswith("```"):
+            clean_json = re.sub(r"^```(?:json)?\s*", "", clean_json)
+            clean_json = re.sub(r"\s*```$", "", clean_json)
+            
+        data = json.loads(clean_json)
+        raw_score = float(data.get("score", 5.0))
+        # Handle 1-100 scale normalization
+        if raw_score > 10.0:
+            raw_score = raw_score / 10.0
+        score = max(1.0, min(10.0, round(raw_score, 1)))
+        
+        justification = str(data.get("justification", "")).strip()
+        strengths = [str(s).strip() for s in data.get("strengths", []) if str(s).strip()]
+        gaps = [str(g).strip() for g in data.get("gaps", []) if str(g).strip()]
+        
+        if justification and strengths:
+            return {
+                "score": score,
+                "justification": justification,
+                "strengths": strengths,
+                "gaps": gaps or ["No major gaps identified"]
+            }
+    except Exception:
+        pass
+
+    # 2. Text parsing fallback
     lines = response_text.strip().split('\n')
     result = {
         "score": 5.0,
@@ -92,7 +130,6 @@ def parse_llm_response(response_text):
     }
     
     current_section = None
-    
     for line in lines:
         line_clean = line.strip()
         if not line_clean:
@@ -100,30 +137,25 @@ def parse_llm_response(response_text):
             
         clean_header = line_clean.replace('*', '').strip()
         
-        # Parse Score
         if clean_header.lower().startswith("score:"):
             score_text = clean_header.split(":", 1)[1].strip()
-            match = re.search(r"(\d+(\.\d+)?)", score_text)
+            match = re.search(r"(\d+(?:\.\d+)?)", score_text)
             if match:
                 try:
-                    result["score"] = float(match.group(1))
+                    s_val = float(match.group(1))
+                    if s_val > 10.0:
+                        s_val = s_val / 10.0
+                    result["score"] = max(1.0, min(10.0, round(s_val, 1)))
                 except ValueError:
                     result["score"] = 5.0
             current_section = "score"
-                
-        # Parse Justification
         elif clean_header.lower().startswith("justification:"):
             result["justification"] = clean_header.split(":", 1)[1].strip()
             current_section = "justification"
-            
-        # Section headers
         elif clean_header.lower().startswith("strengths:"):
             current_section = "strengths"
-            
         elif clean_header.lower().startswith("gaps:"):
             current_section = "gaps"
-            
-        # Bullet points
         elif line_clean.startswith(("-", "•")) or (line_clean.startswith("*") and not line_clean.endswith("*")):
             bullet_content = line_clean.lstrip("-•* ").strip()
             if bullet_content:
@@ -131,20 +163,17 @@ def parse_llm_response(response_text):
                     result["strengths"].append(bullet_content)
                 elif current_section == "gaps":
                     result["gaps"].append(bullet_content)
-                    
-        # Continue multi-line justification
         elif current_section == "justification":
             if not any(clean_header.lower().startswith(x) for x in ["score:", "strengths:", "gaps:"]):
                 result["justification"] += " " + line_clean
-    
-    # Ensure we have content
+                
     if not result["strengths"]:
-        result["strengths"] = ["Analysis completed", "Resume processed successfully"]
+        result["strengths"] = ["Relevant technical background and skills matching requirements"]
     if not result["gaps"]:
         result["gaps"] = ["No major gaps identified"]
     if not result["justification"]:
         result["justification"] = "Resume analyzed and scored based on job requirements."
-    
+        
     return result
 
 
