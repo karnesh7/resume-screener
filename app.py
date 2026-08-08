@@ -37,7 +37,7 @@ os.makedirs("uploads", exist_ok=True)
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     """Serve the frontend"""
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html")
 
 
 @app.post("/upload-resume")
