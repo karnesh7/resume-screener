@@ -1,0 +1,80 @@
+# Senior Python Developer
+
+## About the Role
+
+We are looking for an experienced **Senior Python Developer** to design, develop, and maintain scalable backend applications and RESTful APIs. The ideal candidate will have strong expertise in Python-based web frameworks, relational databases, containerization, and cloud-native development.
+
+You will work closely with product managers, frontend developers, DevOps engineers, and other backend developers to build reliable, secure, and high-performance software solutions.
+
+## Key Responsibilities
+
+* Design, develop, test, and maintain scalable backend applications using **Python**.
+* Build and maintain production-grade **RESTful APIs** using **FastAPI and/or Django**.
+* Design efficient database schemas and write optimized queries for **PostgreSQL and MySQL**.
+* Implement authentication, authorization, validation, error handling, logging, and API security best practices.
+* Develop automated unit and integration tests to ensure application reliability and code quality.
+* Containerize applications using **Docker** and support deployment in **Kubernetes** environments.
+* Collaborate with DevOps teams to improve CI/CD pipelines and application deployment processes.
+* Participate in code reviews and contribute to engineering standards and best practices.
+* Troubleshoot production issues, identify root causes, and implement long-term solutions.
+* Work with cross-functional teams in an **Agile/Scrum** development environment.
+* Mentor junior developers and contribute to technical design and architecture decisions.
+
+## Required Qualifications
+
+* **4+ years of professional software development experience**, with significant experience building applications using Python.
+* Strong proficiency in **Python 3.x** and object-oriented programming.
+* Hands-on experience with **FastAPI, Django, or similar Python web frameworks**.
+* Strong understanding of **REST API design and development**.
+* Professional experience with relational databases such as **PostgreSQL or MySQL**.
+* Strong knowledge of **SQL**, database design, indexing, transactions, and query optimization.
+* Experience with **Docker** and containerized application development.
+* Working knowledge of **Kubernetes** and basic container orchestration concepts.
+* Proficiency with **Git** and collaborative software development workflows.
+* Experience writing unit and integration tests using frameworks such as **pytest** or Django testing tools.
+* Strong understanding of software development lifecycle, debugging, and code quality practices.
+* Bachelor's degree in **Computer Science, Software Engineering, Information Technology**, or a related field, or equivalent professional experience.
+
+## Preferred Qualifications
+
+* Experience developing or integrating **Machine Learning or AI-powered applications**.
+* Experience with cloud platforms such as **AWS, Microsoft Azure, or Google Cloud Platform**.
+* Familiarity with CI/CD tools and practices.
+* Experience with message queues or event-driven architectures such as **Kafka, RabbitMQ, or AWS SQS**.
+* Familiarity with Redis or other caching technologies.
+* Experience with microservices architecture.
+* Knowledge of monitoring and observability tools such as **Prometheus, Grafana, or ELK**.
+* Experience working in **Agile/Scrum** teams.
+
+## Technical Skills
+
+**Must Have:**
+
+* Python
+* FastAPI and/or Django
+* RESTful APIs
+* SQL
+* PostgreSQL and/or MySQL
+* Docker
+* Kubernetes
+* Git
+* Unit/integration testing
+
+**Nice to Have:**
+
+* Machine Learning / AI
+* AWS / Azure / GCP
+* Redis
+* Kafka / RabbitMQ
+* CI/CD
+* Microservices
+* Observability and monitoring
+
+## What We Value
+
+* Strong problem-solving and analytical skills.
+* Ability to write clean, maintainable, and well-tested code.
+* Strong communication and collaboration skills.
+* Ability to take ownership of projects from design through production.
+* Curiosity and willingness to learn new technologies.
+* Ability to mentor teammates and contribute to technical decisions.
