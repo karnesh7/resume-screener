@@ -197,3 +197,10 @@ cython_debug/
 /models/hf_cache/*
 # But keep the folder itself by allowing a placeholder file
 !models/hf_cache/.gitkeep
+
+# SQLite database — auto-created by SQLAlchemy on startup
+resumes.db
+
+# Uploaded resume files — runtime data, not source code
+/uploads/*
+!uploads/.gitkeep
