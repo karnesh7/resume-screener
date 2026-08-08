@@ -1,4 +1,7 @@
-import fitz  # PyMuPDF
+try:
+    import pymupdf as fitz
+except ImportError:
+    import fitz
 import re
 from typing import Dict, List
 import datetime
@@ -35,7 +38,7 @@ def extract_skills(text: str) -> List[str]:
         ('Java', r'\bjava\b'),
         ('JavaScript', r'\b(?:javascript|js)\b'),
         ('TypeScript', r'\b(?:typescript|ts)\b'),
-        ('C++', r'\bc\+\+\b'),
+        ('C/C++', r'\bc\+\+\b|\bc\/c\+\+\b'),
         ('C#', r'\bc#\b'),
         ('Go', r'\b(?:golang|go)\b'),
         ('Rust', r'\brust\b'),
@@ -44,6 +47,8 @@ def extract_skills(text: str) -> List[str]:
         ('Swift', r'\bswift\b'),
         ('Kotlin', r'\bkotlin\b'),
         ('SQL', r'\bsql\b'),
+        ('R', r'\br\b'),
+        ('HTML/CSS', r'\bhtml\b|\bcss\b|\bhtml\/css\b'),
         # Web Frameworks
         ('React', r'\breact(?:\.?js)?\b'),
         ('Angular', r'\bangular\b'),
@@ -55,6 +60,8 @@ def extract_skills(text: str) -> List[str]:
         ('FastAPI', r'\bfastapi\b'),
         ('Spring', r'\bspring(?:\s+boot)?\b'),
         ('ASP.NET', r'\basp\.net\b'),
+        ('Material-UI', r'\bmaterial-ui\b|\bmui\b'),
+        ('WordPress', r'\bwordpress\b'),
         # Databases & Storage
         ('PostgreSQL', r'\b(?:postgresql|postgres)\b'),
         ('MySQL', r'\bmysql\b'),
@@ -64,28 +71,40 @@ def extract_skills(text: str) -> List[str]:
         ('DynamoDB', r'\bdynamodb\b'),
         # Cloud & DevOps
         ('AWS', r'\baws\b|\bamazon\s+web\s+services\b'),
-        ('Azure', r'\bazure\b'),
-        ('GCP', r'\b(?:gcp|google\s+cloud)\b'),
+        ('Azure', r'\bazure\b|\bmicrosoft\s+azure\b'),
+        ('GCP', r'\b(?:gcp|google\s+cloud(?:\s+platform)?)\b'),
         ('Docker', r'\bdocker\b'),
         ('Kubernetes', r'\b(?:kubernetes|k8s)\b'),
-        ('CI/CD', r'\bci\s*/\s*cd\b'),
+        ('CI/CD', r'\bci\s*\/\s*cd\b|\btravis\s*ci\b'),
         ('Git', r'\bgit\b'),
         ('Linux', r'\blinux\b'),
-        # Data Science & ML
-        ('Machine Learning', r'\bmachine\s+learning\b'),
-        ('Deep Learning', r'\bdeep\s+learning\b'),
+        ('Celery', r'\bcelery\b'),
+        ('Maven', r'\bmaven\b'),
+        # Data Science & ML & AI
+        ('Machine Learning', r'\bmachine\s+learning\b|\bml\b'),
+        ('Deep Learning', r'\bdeep\s+learning\b|\bdl\b'),
         ('TensorFlow', r'\btensorflow\b'),
         ('PyTorch', r'\bpytorch\b'),
+        ('Keras', r'\bkeras\b'),
         ('Scikit-Learn', r'\b(?:scikit-learn|sklearn)\b'),
         ('Pandas', r'\bpandas\b'),
         ('NumPy', r'\bnumpy\b'),
+        ('Matplotlib', r'\bmatplotlib\b'),
         ('Data Analysis', r'\bdata\s+analysis\b'),
-        # Architecture & Methodologies
+        ('CNN', r'\bcnn\b|\bconvolutional\b'),
+        ('Selenium', r'\bselenium\b'),
+        # Architecture & Methodologies & Tools
         ('REST API', r'\brest(?:ful)?\s+api\b|\brest\s+apis?\b'),
         ('GraphQL', r'\bgraphql\b'),
         ('Microservices', r'\bmicroservices\b'),
         ('Agile', r'\bagile\b'),
-        ('Scrum', r'\bscrum\b')
+        ('Scrum', r'\bscrum\b'),
+        ('JUnit', r'\bjunit\b'),
+        ('VS Code', r'\bvs\s*code\b|\bvisual\s*studio\s*code\b'),
+        ('Visual Studio', r'\bvisual\s*studio\b'),
+        ('PyCharm', r'\bpycharm\b'),
+        ('IntelliJ', r'\bintellij\b'),
+        ('Eclipse', r'\beclipse\b'),
     ]
     
     found = []
