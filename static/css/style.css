@@ -492,6 +492,120 @@ textarea:focus {
     color: #ef4444;
 }
 
+/* File Queue (Batch Upload) */
+.file-queue-container {
+    background-color: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(124, 58, 237, 0.25);
+    border-radius: 12px;
+    padding: 12px 14px;
+    animation: fadeUp 0.25s ease both;
+}
+
+.file-queue-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.file-queue-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #a78bfa;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.file-queue-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-add-more {
+    color: #38bdf8 !important;
+}
+
+.btn-add-more:hover {
+    background-color: rgba(56, 189, 248, 0.1) !important;
+}
+
+.file-queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.file-queue-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    font-size: 0.78rem;
+    transition: all 0.15s ease;
+}
+
+.file-queue-item:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(124, 58, 237, 0.3);
+}
+
+.file-queue-item-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.file-queue-item-icon {
+    color: #8b5cf6;
+    flex-shrink: 0;
+}
+
+.file-queue-item-name {
+    color: #e2e8f0;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-queue-item-size {
+    color: #64748b;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+}
+
+.file-queue-item-remove {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #475569;
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 0 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease;
+    flex-shrink: 0;
+}
+
+.file-queue-item-remove:hover {
+    color: #ef4444;
+}
+
 /* ================================================
    Analyze Button
 ================================================ */

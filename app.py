@@ -284,6 +284,140 @@ async def upload_resume(
         raise HTTPException(status_code=500, detail=f"Processing error: {str(e)}")
 
 
+@app.post("/batch-upload")
+async def batch_upload(
+    files: List[UploadFile] = File(...),
+    job_description: Optional[str] = Form(None),
+    job_description_file: Optional[UploadFile] = File(None)
+):
+    """
+    Batch screen multiple resume PDFs against a job description.
+    Processes each candidate, stores records in DB, and returns ranked comparison results.
+    """
+    if not files or len(files) == 0:
+        raise HTTPException(status_code=400, detail="Please provide at least one resume PDF file")
+
+    if not job_description and not job_description_file:
+        raise HTTPException(status_code=400, detail="Please provide either job description text or file")
+
+    try:
+        # Extract job description text
+        if job_description_file:
+            jd_file_path = f"uploads/jd_{job_description_file.filename}"
+            with open(jd_file_path, "wb") as buffer:
+                shutil.copyfileobj(job_description_file.file, buffer)
+            
+            if job_description_file.filename.endswith('.pdf'):
+                job_description_content = extract_text_from_pdf(jd_file_path)
+            else:
+                with open(jd_file_path, 'r', encoding='utf-8') as f:
+                    job_description_content = f.read()
+        else:
+            job_description_content = job_description
+
+        if not job_description_content or len(job_description_content) < 20:
+            raise HTTPException(status_code=400, detail="Job description appears empty or too short")
+
+        processed = []
+        failed = []
+
+        db = SessionLocal()
+        try:
+            for file in files:
+                filename = file.filename or "uploaded_resume.pdf"
+                if not filename.lower().endswith('.pdf'):
+                    failed.append({"filename": filename, "error": "Only PDF files are supported"})
+                    continue
+
+                file_path = f"uploads/{filename}"
+                with open(file_path, "wb") as buffer:
+                    shutil.copyfileobj(file.file, buffer)
+
+                resume_text_content = extract_text_from_pdf(file_path)
+                if not resume_text_content or len(resume_text_content) < 50:
+                    failed.append({"filename": filename, "error": "Resume text appears empty or unreadable"})
+                    continue
+
+                # Stage 1: LLM Extraction + Regex Fallback
+                llm_extracted = extract_resume_data(resume_text_content)
+                regex_data = extract_structured_data(resume_text_content)
+                structured_data = {
+                    "candidate_name": llm_extracted.get("candidate_name") or extract_name(resume_text_content) or filename.replace(".pdf", ""),
+                    "skills": llm_extracted.get("skills") or regex_data.get("skills", []),
+                    "experience_years": llm_extracted.get("experience_years") if llm_extracted.get("experience_years") is not None else regex_data.get("experience_years", 0.0),
+                    "education": llm_extracted.get("education") or regex_data.get("education", "Not specified"),
+                    "email": llm_extracted.get("email") or regex_data.get("email", ""),
+                    "phone": llm_extracted.get("phone") or regex_data.get("phone", ""),
+                    "seniority_level": llm_extracted.get("seniority_level", ""),
+                    "work_history_summary": llm_extracted.get("work_history_summary", ""),
+                    "projects_summary": llm_extracted.get("projects_summary", ""),
+                }
+
+                # Stage 2: Evaluation
+                match_result = compute_match_score(
+                    resume_text_content, job_description_content, extracted=structured_data
+                )
+
+                candidate_name = structured_data["candidate_name"]
+                now = datetime.datetime.utcnow()
+
+                resume_entry = Resume(
+                    filename=filename,
+                    candidate_name=candidate_name,
+                    email=structured_data.get("email", ""),
+                    phone=structured_data.get("phone", ""),
+                    skills=structured_data["skills"],
+                    experience_years=structured_data["experience_years"],
+                    education=structured_data["education"],
+                    seniority_level=structured_data.get("seniority_level", ""),
+                    work_history_summary=structured_data.get("work_history_summary", ""),
+                    projects_summary=structured_data.get("projects_summary", ""),
+                    raw_text=resume_text_content[:2000],
+                    match_score=match_result["score"],
+                    justification=match_result["justification"],
+                    strengths=match_result["strengths"],
+                    gaps=match_result["gaps"],
+                    created_at=now
+                )
+                db.add(resume_entry)
+                db.commit()
+                db.refresh(resume_entry)
+
+                processed.append({
+                    "id": resume_entry.id,
+                    "filename": filename,
+                    "candidate_name": candidate_name,
+                    "score": round(match_result["score"], 2),
+                    "structured_data": structured_data,
+                    "match_analysis": {
+                        "score": match_result["score"],
+                        "justification": match_result["justification"],
+                        "strengths": match_result["strengths"],
+                        "gaps": match_result["gaps"]
+                    },
+                    "time_ago": "Just now",
+                    "created_at": now.isoformat() + "Z"
+                })
+        finally:
+            db.close()
+
+        ranked_candidates = sorted(processed, key=lambda c: c["score"], reverse=True)
+
+        return {
+            "success": True,
+            "total_uploaded": len(files),
+            "total_processed": len(processed),
+            "total_failed": len(failed),
+            "candidates": ranked_candidates,
+            "failed_files": failed
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Batch processing error: {str(e)}")
+
+
 @app.get("/shortlisted")
 async def get_shortlisted(min_score: float = 6.0):
     """

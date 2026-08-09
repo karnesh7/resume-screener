@@ -38,6 +38,14 @@ function showToast(message, type = 'success', duration = 3800) {
     }
 }
 
+function formatFileSize(bytes) {
+    if (!bytes || bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
 function getInitials(name) {
     return (name || '?').split(' ').slice(0, 2)
         .map(w => w[0] || '').join('').toUpperCase() || '?';
@@ -121,47 +129,141 @@ document.querySelectorAll('.toggle-btn').forEach(btn => {
 });
 
 /* ═══════════════════════════════════════════
-   Drag & Drop
+   Drag & Drop and Multi-File Queue
 ═══════════════════════════════════════════ */
-function setupDropZone(zoneId, inputId, previewId, fileNameId) {
-    const zone  = document.getElementById(zoneId);
-    const input = document.getElementById(inputId);
-    if (!zone || !input) return;
+let selectedResumeFiles = [];
 
-    zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
-    zone.addEventListener('drop', e => {
-        e.preventDefault();
-        zone.classList.remove('drag-over');
-        const file = e.dataTransfer.files[0];
-        if (file) attachFile(file, previewId, fileNameId, zone);
-    });
-    input.addEventListener('change', e => {
-        const file = e.target.files[0];
-        if (file) attachFile(file, previewId, fileNameId, zone);
+function renderResumeFileQueue() {
+    const queueWrap = document.getElementById('resumeFileQueue');
+    const dropZone = document.getElementById('resumeDropZone');
+    const listEl = document.getElementById('resumeFileList');
+    const countEl = document.getElementById('fileQueueCount');
+    const btnText = document.querySelector('#uploadBtn .btn-text');
+
+    if (!queueWrap || !dropZone || !listEl) return;
+
+    if (selectedResumeFiles.length === 0) {
+        queueWrap.style.display = 'none';
+        dropZone.style.display = 'block';
+        if (btnText) btnText.textContent = 'Analyze Resume';
+        return;
+    }
+
+    dropZone.style.display = 'none';
+    queueWrap.style.display = 'block';
+
+    const count = selectedResumeFiles.length;
+    countEl.textContent = `${count} PDF file${count > 1 ? 's' : ''} queued`;
+
+    if (btnText) {
+        btnText.textContent = count > 1 ? `Analyze ${count} Resumes` : 'Analyze Resume';
+    }
+
+    listEl.innerHTML = '';
+    selectedResumeFiles.forEach((file, index) => {
+        const item = document.createElement('div');
+        item.className = 'file-queue-item';
+        item.innerHTML = `
+            <div class="file-queue-item-info">
+                <svg class="file-queue-item-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span class="file-queue-item-name" title="${file.name}">${file.name}</span>
+                <span class="file-queue-item-size">${formatFileSize(file.size)}</span>
+            </div>
+            <button type="button" class="file-queue-item-remove" onclick="removeResumeFile(${index})" title="Remove file">×</button>
+        `;
+        listEl.appendChild(item);
     });
 }
 
-function attachFile(file, previewId, fileNameId, zone) {
-    document.getElementById(fileNameId).textContent = file.name;
-    document.getElementById(previewId).style.display = 'flex';
-    zone.style.display = 'none';
+function addResumeFiles(fileList) {
+    const pdfs = Array.from(fileList).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    if (pdfs.length === 0) {
+        showToast('Please select valid PDF files only', 'error');
+        return;
+    }
+
+    // Add unique files by name
+    pdfs.forEach(file => {
+        if (!selectedResumeFiles.some(f => f.name === file.name && f.size === file.size)) {
+            selectedResumeFiles.push(file);
+        }
+    });
+
+    renderResumeFileQueue();
+}
+
+function removeResumeFile(index) {
+    selectedResumeFiles.splice(index, 1);
+    renderResumeFileQueue();
+}
+
+function clearAllResumeFiles() {
+    selectedResumeFiles = [];
+    const input = document.getElementById('resumeFileInput');
+    if (input) input.value = '';
+    renderResumeFileQueue();
+}
+
+function triggerMoreFiles() {
+    const input = document.getElementById('resumeFileInput');
+    if (input) input.click();
+}
+
+// JD Drop Zone Setup
+const jdDropZone = document.getElementById('jdDropZone');
+const jdFileInput = document.getElementById('jobDescriptionFile');
+if (jdDropZone && jdFileInput) {
+    jdDropZone.addEventListener('dragover', e => { e.preventDefault(); jdDropZone.classList.add('drag-over'); });
+    jdDropZone.addEventListener('dragleave', () => jdDropZone.classList.remove('drag-over'));
+    jdDropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        jdDropZone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file) attachJdFile(file);
+    });
+    jdFileInput.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (file) attachJdFile(file);
+    });
+}
+
+function attachJdFile(file) {
+    document.getElementById('jdFileName').textContent = file.name;
+    document.getElementById('jdFilePreview').style.display = 'flex';
+    document.getElementById('jdDropZone').style.display = 'none';
 }
 
 function clearFile(type) {
     if (type === 'jd') {
         document.getElementById('jdFilePreview').style.display = 'none';
-        document.getElementById('jdDropZone').style.display    = 'block';
-        document.getElementById('jobDescriptionFile').value    = '';
+        document.getElementById('jdDropZone').style.display = 'block';
+        document.getElementById('jobDescriptionFile').value = '';
     } else {
-        document.getElementById('resumeFilePreview').style.display = 'none';
-        document.getElementById('resumeDropZone').style.display    = 'block';
-        document.getElementById('resumeFileInput').value           = '';
+        clearAllResumeFiles();
     }
 }
 
-setupDropZone('jdDropZone',     'jobDescriptionFile', 'jdFilePreview',     'jdFileName');
-setupDropZone('resumeDropZone', 'resumeFileInput',    'resumeFilePreview', 'resumeFileName');
+// Resume Drop Zone Setup
+const resumeDropZone = document.getElementById('resumeDropZone');
+const resumeFileInput = document.getElementById('resumeFileInput');
+if (resumeDropZone && resumeFileInput) {
+    resumeDropZone.addEventListener('dragover', e => { e.preventDefault(); resumeDropZone.classList.add('drag-over'); });
+    resumeDropZone.addEventListener('dragleave', () => resumeDropZone.classList.remove('drag-over'));
+    resumeDropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        resumeDropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files && e.dataTransfer.files.length) {
+            addResumeFiles(e.dataTransfer.files);
+        }
+    });
+    resumeFileInput.addEventListener('change', e => {
+        if (e.target.files && e.target.files.length) {
+            addResumeFiles(e.target.files);
+        }
+    });
+}
 
 /* ═══════════════════════════════════════════
    Score Ring & Threshold Visualisation
@@ -328,7 +430,7 @@ async function loadCandidateDetails(resumeId) {
 }
 
 /* ═══════════════════════════════════════════
-   Form Submit
+   Form Submit (Single & Batch Upload)
 ═══════════════════════════════════════════ */
 document.getElementById('uploadForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -338,8 +440,8 @@ document.getElementById('uploadForm').addEventListener('submit', async e => {
     const loader  = btn.querySelector('.loader');
     const btnIcon = btn.querySelector('.btn-icon');
 
+    const originalBtnText = btnText.textContent;
     btn.disabled           = true;
-    btnText.textContent    = 'Analyzing…';
     loader.style.display   = 'inline-block';
     btnIcon.style.display  = 'none';
 
@@ -358,42 +460,89 @@ document.getElementById('uploadForm').addEventListener('submit', async e => {
             formData.append('job_description_file', file);
         }
 
-        // Resume
+        // Resume: Single file, Multi-file batch, or Text mode
         const resumeFileActive = document.getElementById('resumeFile').style.display !== 'none';
+        
         if (resumeFileActive) {
-            const file = document.getElementById('resumeFileInput').files[0];
-            if (!file) throw new Error('Please upload a resume PDF');
-            formData.append('file', file);
+            if (selectedResumeFiles.length === 0) {
+                throw new Error('Please select at least one resume PDF file');
+            }
+
+            if (selectedResumeFiles.length === 1) {
+                // Single PDF
+                btnText.textContent = 'Analyzing candidate…';
+                formData.append('file', selectedResumeFiles[0]);
+
+                const res = await fetch('/upload-resume', { method: 'POST', body: formData });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
+                    throw new Error(err.detail || 'Upload failed');
+                }
+
+                const data = await res.json();
+                displayResult(data);
+                showToast(`${data.candidate_name} scored ${data.match_analysis.score.toFixed(1)}/10`, 'success');
+                clearAllResumeFiles();
+
+            } else {
+                // Batch multi-PDF upload
+                const total = selectedResumeFiles.length;
+                btnText.textContent = `Screening ${total} candidates…`;
+
+                selectedResumeFiles.forEach(file => {
+                    formData.append('files', file);
+                });
+
+                const res = await fetch('/batch-upload', { method: 'POST', body: formData });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({ detail: 'Batch upload failed' }));
+                    throw new Error(err.detail || 'Batch upload failed');
+                }
+
+                const data = await res.json();
+                if (data.candidates && data.candidates.length > 0) {
+                    // Display top ranked candidate
+                    displayResult(data.candidates[0]);
+                    showToast(
+                        `Screened ${data.total_processed} candidates! Top fit: ${data.candidates[0].candidate_name} (${data.candidates[0].score}/10)`,
+                        'success',
+                        4500
+                    );
+                }
+
+                if (data.failed_files && data.failed_files.length > 0) {
+                    showToast(`${data.failed_files.length} file(s) could not be processed`, 'warning', 4000);
+                }
+
+                clearAllResumeFiles();
+            }
+
         } else {
+            // Text Resume mode
             const txt = document.getElementById('resumeTextInput').value.trim();
             if (!txt) throw new Error('Please enter resume text');
+            btnText.textContent = 'Analyzing resume…';
             formData.append('resume_text', txt);
+
+            const res = await fetch('/upload-resume', { method: 'POST', body: formData });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
+                throw new Error(err.detail || 'Upload failed');
+            }
+
+            const data = await res.json();
+            displayResult(data);
+            showToast(`${data.candidate_name} scored ${data.match_analysis.score.toFixed(1)}/10`, 'success');
         }
 
-        const res = await fetch('/upload-resume', { method: 'POST', body: formData });
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
-            throw new Error(err.detail || 'Upload failed');
-        }
-
-        const data = await res.json();
-        displayResult(data);
-        showToast(
-            `${data.candidate_name} scored ${data.match_analysis.score.toFixed(1)}/10`,
-            'success'
-        );
-
-        // Refresh leaderboard after a short delay
-        setTimeout(loadShortlisted, 800);
-
-        // Reset resume file input only (keep JD for continuous screening)
-        clearFile('resume');
+        // Refresh candidate leaderboard
+        setTimeout(loadShortlisted, 600);
 
     } catch (err) {
         showToast(err.message, 'error');
     } finally {
         btn.disabled           = false;
-        btnText.textContent    = 'Analyze Resume';
+        btnText.textContent    = selectedResumeFiles.length > 1 ? `Analyze ${selectedResumeFiles.length} Resumes` : 'Analyze Resume';
         loader.style.display   = 'none';
         btnIcon.style.display  = 'inline';
     }
