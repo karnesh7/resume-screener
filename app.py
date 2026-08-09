@@ -1,11 +1,13 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
-from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.responses import JSONResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 import shutil
 import os
+import io
+import csv
 import datetime
 from contextlib import asynccontextmanager
 from resume_parser import (
@@ -460,6 +462,79 @@ async def get_shortlisted(min_score: float = 6.0):
             for c in candidates
         ]
     }
+
+
+@app.get("/export-csv")
+async def export_csv(min_score: float = 0.0):
+    """
+    Export ranked candidates report as downloadable CSV.
+    Optionally filters by minimum match score.
+    """
+    db = SessionLocal()
+    candidates = (
+        db.query(Resume)
+        .filter(Resume.match_score >= min_score)
+        .order_by(Resume.match_score.desc(), Resume.id.desc())
+        .all()
+    )
+    db.close()
+
+    output = io.StringIO()
+    writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+
+    # Header row
+    writer.writerow([
+        "Rank",
+        "Candidate Name",
+        "Match Score",
+        "Seniority Level",
+        "Experience (Years)",
+        "Education",
+        "Email",
+        "Phone",
+        "Skills",
+        "Strengths",
+        "Gaps",
+        "AI Justification",
+        "Filename",
+        "Screened Date"
+    ])
+
+    for rank, c in enumerate(candidates, start=1):
+        skills_str = ", ".join(c.skills) if isinstance(c.skills, list) else str(c.skills or "")
+        strengths_str = "; ".join(c.strengths) if isinstance(c.strengths, list) else str(c.strengths or "")
+        gaps_str = "; ".join(c.gaps) if isinstance(c.gaps, list) else str(c.gaps or "")
+        screened_date = c.created_at.strftime("%Y-%m-%d %H:%M:%S UTC") if c.created_at else "N/A"
+
+        writer.writerow([
+            rank,
+            c.candidate_name or "Unknown",
+            f"{c.match_score:.1f}" if c.match_score is not None else "0.0",
+            c.seniority_level or "N/A",
+            f"{c.experience_years:.1f}" if c.experience_years else "0",
+            c.education or "Not specified",
+            c.email or "",
+            c.phone or "",
+            skills_str,
+            strengths_str,
+            gaps_str,
+            c.justification or "",
+            c.filename or "",
+            screened_date
+        ])
+
+    csv_data = output.getvalue()
+    timestamp_str = datetime.datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    filename = f"candidates_screening_report_{timestamp_str}.csv"
+
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Content-Type": "text/csv; charset=utf-8"
+        }
+    )
 
 
 @app.get("/resume/{resume_id}")

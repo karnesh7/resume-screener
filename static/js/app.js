@@ -679,6 +679,39 @@ function animateCounter(id, end, decimals = 0, duration = 750) {
 }
 
 /* ═══════════════════════════════════════════
+   CSV Export
+═══════════════════════════════════════════ */
+async function exportCsvReport() {
+    const minScore = parseFloat(document.getElementById('minScore').value) || 0;
+    try {
+        showToast('Preparing CSV report…', 'info', 2000);
+        const res = await fetch(`/export-csv?min_score=${minScore}`);
+        if (!res.ok) throw new Error('Failed to export CSV report');
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+
+        const disposition = res.headers.get('content-disposition');
+        let filename = 'candidates_screening_report.csv';
+        if (disposition && disposition.includes('filename=')) {
+            filename = disposition.split('filename=')[1].replace(/["']/g, '').trim();
+        }
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+
+        showToast('Candidates report exported successfully!', 'success');
+    } catch (err) {
+        showToast(err.message || 'Error exporting CSV', 'error');
+    }
+}
+
+/* ═══════════════════════════════════════════
    Init
 ═══════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', () => {
