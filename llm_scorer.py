@@ -62,6 +62,25 @@ class MatchAnalysis(BaseModel):
     gaps: list[str] = Field(description="List of 2 to 5 missing required skills, experience shortfalls, or areas for development")
 
 
+def _extract_text_from_response(response) -> str:
+    """Extract text from Gemini response parts directly to suppress thought_signature SDK warnings."""
+    if not response:
+        return ""
+    try:
+        if hasattr(response, "candidates") and response.candidates:
+            candidate = response.candidates[0]
+            if hasattr(candidate, "content") and candidate.content and hasattr(candidate.content, "parts"):
+                parts_text = [p.text for p in candidate.content.parts if hasattr(p, "text") and p.text]
+                if parts_text:
+                    return "".join(parts_text)
+    except Exception:
+        pass
+    try:
+        return response.text or ""
+    except Exception:
+        return ""
+
+
 # ────────────────────────────────────────────
 # Stage 1: Structured Extraction
 # ────────────────────────────────────────────
@@ -109,14 +128,15 @@ Resume Text:
             # Try SDK parsed object first
             if hasattr(response, "parsed") and response.parsed is not None:
                 parsed_dict = _model_to_dict(response.parsed)
-                if parsed_dict and parsed_dict.get("candidate_name") or parsed_dict.get("skills"):
+                if parsed_dict and (parsed_dict.get("candidate_name") or parsed_dict.get("skills")):
                     print(f"[Stage 1 OK] Extracted via {model_name} (SDK parsed)")
                     return parsed_dict
 
-            if response and response.text:
-                res = _parse_extraction(response.text)
+            resp_text = _extract_text_from_response(response)
+            if resp_text:
+                res = _parse_extraction(resp_text)
                 if res and (res.get("candidate_name") or res.get("skills")):
-                    print(f"[Stage 1 OK] Extracted via {model_name} ({len(response.text)} chars)")
+                    print(f"[Stage 1 OK] Extracted via {model_name} ({len(resp_text)} chars)")
                     return res
         except Exception as e:
             last_error = str(e)
@@ -296,10 +316,11 @@ Provide an objective, calibrated evaluation:
                     print(f"[Stage 2 OK] Scored via {model_name} (SDK parsed, score: {parsed_res['score']})")
                     return parsed_res
 
-            if response and response.text:
-                parsed_res = _parse_evaluation(response.text, extracted, job_description)
+            resp_text = _extract_text_from_response(response)
+            if resp_text:
+                parsed_res = _parse_evaluation(resp_text, extracted, job_description)
                 if parsed_res and parsed_res.get("justification") and not parsed_res["justification"].startswith("Analysis pending:"):
-                    print(f"[Stage 2 OK] Scored via {model_name} ({len(response.text)} chars, score: {parsed_res['score']})")
+                    print(f"[Stage 2 OK] Scored via {model_name} ({len(resp_text)} chars, score: {parsed_res['score']})")
                     return parsed_res
         except Exception as e:
             last_error = str(e)
