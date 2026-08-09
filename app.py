@@ -6,14 +6,44 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 import shutil
 import os
+import datetime
 from contextlib import asynccontextmanager
 from resume_parser import (
     extract_text_from_pdf,
     extract_structured_data,
     extract_name
 )
-from llm_scorer import extract_resume_data, compute_match_score, compute_heuristic_match
-from database import SessionLocal, Resume
+from llm_scorer import (
+    extract_resume_data,
+    compute_match_score,
+    compute_heuristic_match,
+    EXTRACTION_MODEL,
+    EVALUATION_MODEL
+)
+from database import SessionLocal, Resume, init_db
+
+
+def format_time_ago(dt: Optional[datetime.datetime]) -> str:
+    """Format a datetime into a human-readable relative time string."""
+    if not dt:
+        return "Recently"
+    now = datetime.datetime.utcnow()
+    diff = now - dt
+    secs = max(0, int(diff.total_seconds()))
+    if secs < 60:
+        return "Just now"
+    mins = secs // 60
+    if mins < 60:
+        return f"{mins}m ago"
+    hours = mins // 60
+    if hours < 24:
+        return f"{hours}h ago"
+    days = hours // 24
+    if days == 1:
+        return "Yesterday"
+    if days < 30:
+        return f"{days}d ago"
+    return dt.strftime("%b %d, %Y")
 
 
 def repair_pending_resumes():
@@ -41,6 +71,9 @@ def repair_pending_resumes():
                     "skills": r.skills or [],
                     "experience_years": r.experience_years or 0,
                     "education": r.education or "Not specified",
+                    "seniority_level": r.seniority_level or "",
+                    "work_history_summary": r.work_history_summary or "",
+                    "projects_summary": r.projects_summary or "",
                 }
                 res = compute_match_score(r.raw_text or "", jd_text, extracted=ext_data)
                 r.match_score = res["score"]
@@ -57,7 +90,8 @@ def repair_pending_resumes():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
+    # Startup: ensure schema is up-to-date and repair any pending resumes
+    init_db()
     repair_pending_resumes()
     yield
     # Shutdown
@@ -66,7 +100,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Smart Resume Screener",
     description="AI-powered resume screening using Gemini API",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan
 )
 
@@ -89,6 +123,37 @@ async def home(request: Request):
     return templates.TemplateResponse(request=request, name="index.html")
 
 
+@app.get("/health")
+async def health_check():
+    """
+    Diagnostic health check endpoint returning API status, active AI models,
+    database connectivity, and record counts.
+    """
+    db_ok = False
+    candidate_count = 0
+    try:
+        db = SessionLocal()
+        candidate_count = db.query(Resume).count()
+        db_ok = True
+        db.close()
+    except Exception as e:
+        print(f"[Health] DB Check error: {e}")
+
+    return {
+        "status": "healthy" if db_ok else "degraded",
+        "api_version": app.version,
+        "models": {
+            "stage_1_extraction": EXTRACTION_MODEL,
+            "stage_2_evaluation": EVALUATION_MODEL,
+        },
+        "database": {
+            "status": "connected" if db_ok else "error",
+            "total_resumes": candidate_count,
+        },
+        "server_time_utc": datetime.datetime.utcnow().isoformat() + "Z"
+    }
+
+
 @app.post("/upload-resume")
 async def upload_resume(
     file: UploadFile = File(None),
@@ -97,8 +162,8 @@ async def upload_resume(
     job_description_file: UploadFile = File(None)
 ):
     """
-    Upload resume and match with job description
-    Accepts both PDF files and plain text for resume and job description
+    Upload resume and match with job description.
+    Accepts both PDF files and plain text for resume and job description.
     """
     # Validate inputs
     if not file and not resume_text:
@@ -154,7 +219,7 @@ async def upload_resume(
         structured_data = {
             "candidate_name": llm_extracted.get("candidate_name") or extract_name(resume_text_content),
             "skills": llm_extracted.get("skills") or regex_data.get("skills", []),
-            "experience_years": llm_extracted.get("experience_years") if llm_extracted.get("experience_years") is not None else regex_data.get("experience_years", 0),
+            "experience_years": llm_extracted.get("experience_years") if llm_extracted.get("experience_years") is not None else regex_data.get("experience_years", 0.0),
             "education": llm_extracted.get("education") or regex_data.get("education", "Not specified"),
             "email": llm_extracted.get("email") or regex_data.get("email", ""),
             "phone": llm_extracted.get("phone") or regex_data.get("phone", ""),
@@ -169,20 +234,27 @@ async def upload_resume(
         )
 
         candidate_name = structured_data["candidate_name"]
+        now = datetime.datetime.utcnow()
         
         # Store in database
         db = SessionLocal()
         resume_entry = Resume(
             filename=filename,
             candidate_name=candidate_name,
+            email=structured_data.get("email", ""),
+            phone=structured_data.get("phone", ""),
             skills=structured_data["skills"],
             experience_years=structured_data["experience_years"],
             education=structured_data["education"],
+            seniority_level=structured_data.get("seniority_level", ""),
+            work_history_summary=structured_data.get("work_history_summary", ""),
+            projects_summary=structured_data.get("projects_summary", ""),
             raw_text=resume_text_content[:2000],
             match_score=match_result["score"],
             justification=match_result["justification"],
             strengths=match_result["strengths"],
-            gaps=match_result["gaps"]
+            gaps=match_result["gaps"],
+            created_at=now
         )
         db.add(resume_entry)
         db.commit()
@@ -196,6 +268,8 @@ async def upload_resume(
             "candidate_name": candidate_name,
             "filename": filename,
             "structured_data": structured_data,
+            "created_at": now.isoformat() + "Z",
+            "time_ago": "Just now",
             "match_analysis": {
                 "score": match_result["score"],
                 "justification": match_result["justification"],
@@ -213,7 +287,7 @@ async def upload_resume(
 @app.get("/shortlisted")
 async def get_shortlisted(min_score: float = 6.0):
     """
-    Get shortlisted candidates above threshold score
+    Get shortlisted candidates above threshold score.
     
     - **min_score**: Minimum match score (default: 6.0)
     """
@@ -221,7 +295,7 @@ async def get_shortlisted(min_score: float = 6.0):
     candidates = (
         db.query(Resume)
         .filter(Resume.match_score >= min_score)
-        .order_by(Resume.match_score.desc())
+        .order_by(Resume.match_score.desc(), Resume.id.desc())
         .all()
     )
     db.close()
@@ -238,8 +312,16 @@ async def get_shortlisted(min_score: float = 6.0):
                 "skills": c.skills or [],
                 "experience_years": c.experience_years or 0,
                 "education": c.education or "Not specified",
+                "seniority_level": c.seniority_level or "",
+                "work_history_summary": c.work_history_summary or "",
+                "projects_summary": c.projects_summary or "",
+                "email": c.email or "",
+                "phone": c.phone or "",
                 "justification": c.justification,
-                "strengths": (c.strengths or [])[:3]
+                "strengths": (c.strengths or [])[:3],
+                "gaps": (c.gaps or [])[:3],
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+                "time_ago": format_time_ago(c.created_at)
             }
             for c in candidates
         ]
@@ -264,9 +346,16 @@ async def get_resume_details(resume_id: int):
         "skills": resume.skills or [],
         "experience_years": resume.experience_years,
         "education": resume.education,
+        "seniority_level": resume.seniority_level or "",
+        "work_history_summary": resume.work_history_summary or "",
+        "projects_summary": resume.projects_summary or "",
+        "email": resume.email or "",
+        "phone": resume.phone or "",
         "justification": resume.justification,
         "strengths": resume.strengths or [],
-        "gaps": resume.gaps or []
+        "gaps": resume.gaps or [],
+        "created_at": resume.created_at.isoformat() if resume.created_at else None,
+        "time_ago": format_time_ago(resume.created_at)
     }
 
 
@@ -290,6 +379,9 @@ async def reanalyze_all(job_description: Optional[str] = Form(None)):
             "skills": r.skills or [],
             "experience_years": r.experience_years or 0,
             "education": r.education or "Not specified",
+            "seniority_level": r.seniority_level or "",
+            "work_history_summary": r.work_history_summary or "",
+            "projects_summary": r.projects_summary or "",
         }
         res = compute_match_score(r.raw_text or "", jd_text, extracted=ext_data)
         r.match_score = res["score"]
