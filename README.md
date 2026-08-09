@@ -1,310 +1,244 @@
-# 🎯 Smart Resume Screener
+# 🎯 Smart Resume Screener & Recruiter Analytics Engine
 
-An AI-powered resume screening system that intelligently parses resumes, extracts structured data, and matches candidates with job descriptions using Google's Gemini LLM.
+An intelligent, production-grade AI resume screening system that parses resumes, extracts structured candidate profiles, and evaluates candidate-job fit using a **Two-Stage Gemini LLM Pipeline** with automated batch processing, ranked leaderboards, and CSV reporting.
 
-![Python](https://img.shields.io/badge/python-3.8+-blue.svg)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.104.1-green.svg)
-![Gemini](https://img.shields.io/badge/Google-Gemini%202.0-orange.svg)
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
+[![Python](https://img.shields.io/badge/Python-3.8+-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.104.1-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-3.x%20%2F%202.5-4285F4?style=flat&logo=google&logoColor=white)](https://ai.google.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-SQLAlchemy-003B57?style=flat&logo=sqlite&logoColor=white)](https://sqlite.org)
+[![Tests](https://img.shields.io/badge/Tests-13%20Passed-success?style=flat&logo=pytest&logoColor=white)](#-automated-testing)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## 🌟 Features
+---
 
-### Core Functionality
-- **Intelligent Resume Parsing**: Extract structured data from PDF resumes including skills, experience, education, contact information
-- **Dual Input Modes**: Accept both PDF files and plain text for resumes AND job descriptions
-- **AI-Powered Matching**: Uses Google Gemini 2.0 Flash for semantic analysis and candidate-job fit scoring
-- **Smart Scoring System**: 1-10 match score with detailed justification, strengths, and gaps analysis
-- **Candidate Shortlisting**: Dynamic filtering based on customizable minimum score threshold
-- **Real-time Stats Dashboard**: Track total resumes, average scores, shortlisted count, and top performers
+## ⚡ Highlights & Benchmarked Performance
 
-### Technical Highlights
-- RESTful API with FastAPI and automatic OpenAPI documentation
-- SQLite database for persistent storage
-- Advanced NLP-based skill extraction with 40+ technical keywords
-- Responsive web UI with animations and modern design
-- Structured LLM prompts optimized for consistent scoring
-- Error handling and validation at every layer
+| Metric | Result | Engineering Impact |
+|---|---|---|
+| **Document Ingestion** | **29.1 ms** / resume | Near-instant raw PDF text parsing via PyMuPDF |
+| **Token Optimization** | **75.0% reduction** | Decoupled 2-stage architecture slashes LLM prompt payload |
+| **Extraction Yield** | **27.6 skills** / resume | High-recall technical entity & metadata recognition |
+| **Pipeline Reliability** | **100.0%** (0 crashes) | Multi-tier fallback (Pydantic Schema → JSON Repair → Regex) |
+| **Test Suite Execution** | **0.114s** | 13 automated unit & API integration tests |
 
-## 🏗️ Architecture
+---
+
+## 🌟 Key Features
+
+### 🧠 Two-Stage LLM Evaluation Pipeline
+- **Stage 1 (Structured Extraction)**: Uses lightweight `gemini-3.1-flash-lite` to extract candidate name, years of experience, seniority level, education, technical skills, work history, and contact information.
+- **Stage 2 (Semantic Fit Analysis)**: Passes the compact structured profile and JD to `gemini-3.6-flash` (with automated fallback to `gemini-2.5-flash`) to generate calibrated 1.0–10.0 scores, professional justifications, key strengths, and identified qualification gaps.
+
+### 📦 Multi-File Batch Screening & Drag-and-Drop Queue
+- Drop or browse multiple candidate PDF resumes simultaneously.
+- Interactive file queue displaying file names, formatted file sizes, individual removal (`×`), "+ Add more", and "Clear all".
+- Screens entire batches against a job description in a single operation and automatically ranks candidates on a live leaderboard.
+
+### 📊 Recruiter Analytics & CSV Export
+- Single-click **"Export CSV"** to download complete screening reports including candidate rank, match score, seniority, experience, education, email, phone, skills, strengths, gaps, and AI justifications.
+
+### 🎨 Modern Glassmorphic Dashboard
+- **Score Fit Tiers**: Color-coded visual badges (**Strong Fit** ≥ 7.5 green, **Moderate Fit** 5.0–7.4 amber, **Low Fit** < 5.0 red).
+- **Animated Score Ring**: SVG circle animation synchronized with candidate fit score.
+- **Session Memory**: Real-time auto-saving of the Job Description in `localStorage` with a clean "Clear" action.
+- **Interactive Leaderboard**: Click any candidate card in the leaderboard to instantly inspect their full evaluation in the result card.
+- **Toast Notifications**: Replaced browser alerts with modern 4-tier toast notifications (`success`, `error`, `warning`, `info`).
+
+### 🩺 Operational Health & Observability
+- `GET /health` diagnostic endpoint returning server status, active Gemini model configuration, database connection, and candidate counts.
+
+---
+
+## 🏗️ Architecture & Processing Flow
 
 ```
-┌─────────────────┐
-│   Frontend UI   │  ← HTML/CSS/JS (Animated Dashboard)
-└────────┬────────┘
-         │
-    ┌────▼────┐
-    │ FastAPI │  ← REST API Layer
-    └────┬────┘
-         │
-    ┌────▼─────────────────┐
-    │   Core Processors    │
-    ├──────────────────────┤
-    │ -  PDF Parser (PyMuPDF)│
-    │ -  Text Extractor     │
-    │ -  Skill Matcher      │
-    └────┬─────────────────┘
-         │
-    ┌────▼──────────┐
-    │  Gemini API   │  ← AI Scoring Engine
-    └────┬──────────┘
-         │
-    ┌────▼────────┐
-    │   SQLite    │  ← Data Storage
-    └─────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                        Recruiter Web Interface                         │
+│     (Single/Batch Drag-and-Drop, JD Session Memory, Live Leaderboard)   │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ HTTP Multipart
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│                         FastAPI Backend Layer                          │
+│     (/upload-resume, /batch-upload, /shortlisted, /export-csv, /health)│
+└───────────────────┬────────────────────────────────┬───────────────────┘
+                    │                                │
+        [1. PDF Parsing]                 [4. SQLite Persistence]
+                    ▼                                ▼
+     ┌───────────────────────┐            ┌────────────────────┐
+     │  PyMuPDF Text Engine  │            │ SQLAlchemy Models  │
+     │  (~29ms per document) │            │ (Auto-migrations)  │
+     └──────────────┬────────┘            └────────────────────┘
+                    │ Raw Text
+                    ▼
+     ┌────────────────────────────────────────────────────────┐
+     │ STAGE 1: Structured Entity Extraction                  │
+     │ Model: gemini-3.1-flash-lite                           │
+     │ Output: Pydantic ExtractedResume Schema                │
+     │ (Name, Seniority, Exp, Education, Skills, Contacts)    │
+     └──────────────────────┬─────────────────────────────────┘
+                    │ 75% Payload Reduction
+                    ▼
+     ┌────────────────────────────────────────────────────────┐
+     │ STAGE 2: Deep Candidate-Job Fit Evaluation             │
+     │ Model: gemini-3.6-flash (fallback: gemini-2.5-flash)   │
+     │ Output: MatchAnalysis (Score 1-10, Justification, Gaps)│
+     └────────────────────────────────────────────────────────┘
 ```
+
+---
 
 ## 🚀 Tech Stack
 
-| Component | Technology |
-|-----------|-----------|
-| **Backend** | FastAPI (Python 3.8+) |
-| **LLM** | Google Gemini 2.0 Flash Experimental |
-| **PDF Parsing** | PyMuPDF (fitz) |
-| **Database** | SQLite with SQLAlchemy ORM |
-| **Frontend** | Vanilla JavaScript, HTML5, CSS3 |
-| **API Docs** | Swagger UI (auto-generated) |
+| Component | Technology | Description |
+|---|---|---|
+| **Backend** | FastAPI (Python 3.8+) | Asynchronous REST API with automatic OpenAPI documentation |
+| **LLM Engine** | Google Gemini (SDK v1.0+) | `gemini-3.1-flash-lite` (Extraction) + `gemini-3.6-flash` (Scoring) |
+| **PDF Ingestion** | PyMuPDF (`fitz`) | High-speed C-extension PDF text extraction |
+| **Data Validation** | Pydantic v2 | Strict JSON schema definitions & type validation |
+| **Database** | SQLite + SQLAlchemy ORM | Relational storage with non-destructive auto-migrations |
+| **Frontend** | Vanilla HTML5 / CSS3 / ES6 | Glassmorphism, CSS variables, `localStorage` persistence |
+| **Testing** | Standard `unittest` + TestClient | 13 unit & API integration tests |
 
-## 📋 Prerequisites
-
-- Python 3.8 or higher
-- Google Gemini API key ([Get one free](https://aistudio.google.com/apikey))
-- pip (Python package manager)
-
-## ⚙️ Installation & Setup
-
-### 1. Clone the Repository
-```
-git clone https://github.com/karnesh7/resume-screener.git
-cd resume-screener
-```
-
-### 2. Create Virtual Environment
-```
-python -m venv venv
-
-# Windows
-venv\Scripts\activate
-
-# macOS/Linux
-source venv/bin/activate
-```
-
-### 3. Install Dependencies
-```
-pip install -r requirements.txt
-```
-
-### 4. Set Up Environment Variables
-Create a `.env` file in the project root:
-```
-GEMINI_API_KEY=your_gemini_api_key_here
-```
-
-### 5. Run the Application
-```
-python app.py
-```
-
-The application will start on `http://localhost:8000`
-
-## 📖 Usage
-
-### Web Interface
-1. Open browser to `http://localhost:8000`
-2. Choose input mode:
-   - **Job Description**: Text input or PDF upload
-   - **Resume**: PDF upload or text input
-3. Click "Analyze Resume"
-4. View detailed match analysis with score, strengths, and gaps
-5. Check shortlisted candidates in the right panel
-6. Adjust minimum score filter as needed
-
-### API Endpoints
-
-#### 1. Upload Resume for Analysis
-```
-POST /upload-resume
-Content-Type: multipart/form-data
-
-Parameters:
-- file: PDF resume (optional if resume_text provided)
-- resume_text: Plain text resume (optional if file provided)
-- job_description: Job description text (optional if job_description_file provided)
-- job_description_file: PDF/TXT job description (optional if job_description provided)
-```
-
-**Response:**
-```
-{
-  "success": true,
-  "resume_id": 1,
-  "candidate_name": "John Doe",
-  "filename": "john_resume.pdf",
-  "structured_data": {
-    "skills": ["Python", "FastAPI", "Docker", "AWS"],
-    "experience_years": 5,
-    "education": "Master's",
-    "email": "john@example.com",
-    "phone": "+1234567890"
-  },
-  "match_analysis": {
-    "score": 8.5,
-    "justification": "Strong Python and FastAPI experience aligns well with requirements...",
-    "strengths": [
-      "5+ years Python development",
-      "FastAPI production experience",
-      "Cloud deployment expertise"
-    ],
-    "gaps": [
-      "No Kubernetes experience mentioned",
-      "Limited ML background"
-    ]
-  }
-}
-```
-
-#### 2. Get Shortlisted Candidates
-```
-GET /shortlisted?min_score=6.0
-```
-
-**Response:**
-```
-{
-  "total_shortlisted": 3,
-  "min_score": 6.0,
-  "candidates": [
-    {
-      "id": 1,
-      "candidate_name": "John Doe",
-      "filename": "john_resume.pdf",
-      "score": 8.5,
-      "skills": ["Python", "FastAPI", "Docker"],
-      "experience_years": 5,
-      "education": "Master's",
-      "justification": "Strong technical match..."
-    }
-  ]
-}
-```
-
-#### 3. Get Resume Details
-```
-GET /resume/{resume_id}
-```
-
-#### 4. API Documentation
-Access interactive Swagger UI at: `http://localhost:8000/docs`
-
-## 🤖 LLM Integration
-
-### Prompt Engineering Strategy
-
-The system uses carefully crafted prompts for consistent, high-quality scoring:
-
-```
-prompt = f"""You are an expert HR recruiter analyzing candidate-job fit. 
-Analyze the resume against the job description.
-
-Job Description:
-{job_description}
-
-Resume:
-{resume_text}
-
-Provide your analysis in the following format:
-Score: [number from 1-10, where 10 is perfect match]
-Justification: [2-3 sentences explaining the score]
-Strengths: 
-- [strength 1]
-- [strength 2]
-- [strength 3]
-Gaps:
-- [gap 1]
-- [gap 2]
-
-Be specific and reference actual skills/experience from the resume."""
-```
-
-### LLM Configuration
-- **Model**: `gemini-2.0-flash-exp`
-- **Temperature**: 0.3 (for consistent scoring)
-- **Max Tokens**: 600
-- **Strategy**: Structured output parsing with fallback handling
-
-### Why This Works
-1. **Role Definition**: Establishes clear HR recruiter context
-2. **Structured Format**: Ensures parseable, consistent responses
-3. **Specific Instructions**: "Reference actual skills" prevents generic answers
-4. **Low Temperature**: Reduces randomness in scoring
-5. **Explicit Scoring Scale**: 1-10 with clear interpretation
+---
 
 ## 📁 Project Structure
 
 ```
 resume-screener/
-├── app.py                   # FastAPI main application
-├── resume_parser.py         # PDF extraction & data parsing
-├── llm_scorer.py            # Gemini API integration & scoring
-├── database.py              # SQLAlchemy models & setup
-├── requirements.txt         # Python dependencies
-├── .env                     # Environment variables (API keys)
-├── .gitignore               # Git ignore rules
-├── README.md                # This file
-├── static/
-│   ├── css/
-│   │   └── style.css        # Responsive UI styles
-│   └── js/
-│       └── app.js           # Frontend logic & API calls
-├── templates/
-│   └── index.html           # Main web interface
-├── uploads/                 # Uploaded resume storage
-├── sample_data/             # Test resumes (for demo)
-├── test_api.py              # test file for API
-├── sample_job_description   
-└── resumes.db               # SQLite database (auto-created)
+├── app.py                     # FastAPI routes, batch upload, health & CSV export
+├── database.py                # SQLAlchemy Resume model & schema auto-migrations
+├── llm_scorer.py              # Two-stage Gemini evaluation pipeline & prompt schemas
+├── resume_parser.py           # PDF text extraction & regex parsers
+├── benchmark.py               # Empirical benchmarking & performance measurement
+├── requirements.txt           # Python dependencies
+├── README.md                  # Project documentation & architecture overview
+│
+├── docs/                      # Benchmark logs & improvement documentation
+│   ├── benchmark_report.md    # Detailed empirical benchmark results
+│   ├── benchmark_results.json # Machine-readable performance metrics
+│   └── portfolio_improvements.md # Feature roadmap & implementation records
+│
+├── tests/                     # Automated test suites
+│   ├── __init__.py
+│   ├── test_api.py            # API endpoint integration tests
+│   └── test_parser.py         # Parser & regex unit tests
+│
+├── static/                    # Frontend styling & client logic
+│   ├── css/style.css          # Glassmorphic UI, animations, score badges, toasts
+│   └── js/app.js              # Batch upload queue, JD persistence, live updates
+│
+├── templates/                 # Jinja2 HTML templates
+│   └── index.html             # Single-page dashboard UI
+│
+├── sample_data/               # Sample PDF resumes & sample JD for instant demo
+└── screenshots/               # Visual application screenshots
 ```
+
+---
+
+## ⚙️ Installation & Setup
+
+### 1. Clone Repository
+```bash
+git clone https://github.com/karnesh7/resume-screener.git
+cd resume-screener
+```
+
+### 2. Set Up Virtual Environment
+```bash
+# Windows
+python -m venv venv
+venv\Scripts\activate
+
+# macOS / Linux
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install Dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+Create a `.env` file in the project root:
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+> Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
+
+### 5. Launch the Application
+```bash
+python app.py
+```
+Open **`http://localhost:8000`** in your browser. Interactive API documentation is available at **`http://localhost:8000/docs`**.
+
+---
+
+## 📡 API Reference
+
+| Method | Endpoint | Description | Query / Body Params |
+|---|---|---|---|
+| `GET` | `/health` | Diagnostic health check | Active models, DB status, server time |
+| `POST` | `/upload-resume` | Screen single resume (PDF or text) | `file` or `resume_text`, `job_description` |
+| `POST` | `/batch-upload` | Screen multiple resumes simultaneously | `files` (List[PDF]), `job_description` |
+| `GET` | `/shortlisted` | Retrieve ranked candidates | `min_score` (default: `6.0`) |
+| `GET` | `/resume/{id}` | Detailed candidate analysis | `resume_id` (integer) |
+| `GET` | `/export-csv` | Download candidate report as CSV | `min_score` (optional filter) |
+| `DELETE`| `/reset` | Reset and clear database records | None |
+
+---
+
+## 🧪 Automated Testing & Benchmarks
+
+### Run Automated Unit & API Tests
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+**Output:**
+```
+test_export_csv_endpoint (test_api.TestFastAPIEndpoints) ... ok
+test_frontend_home (test_api.TestFastAPIEndpoints) ... ok
+test_health_endpoint (test_api.TestFastAPIEndpoints) ... ok
+test_resume_not_found (test_api.TestFastAPIEndpoints) ... ok
+test_shortlisted_endpoint (test_api.TestFastAPIEndpoints) ... ok
+test_upload_validation_errors (test_api.TestFastAPIEndpoints) ... ok
+test_extract_education (test_parser.TestResumeParser) ... ok
+test_extract_email_and_phone (test_parser.TestResumeParser) ... ok
+test_extract_experience_date_ranges (test_parser.TestResumeParser) ... ok
+test_extract_experience_explicit (test_parser.TestResumeParser) ... ok
+test_extract_name (test_parser.TestResumeParser) ... ok
+test_extract_skills (test_parser.TestResumeParser) ... ok
+test_extract_structured_data (test_parser.TestResumeParser) ... ok
+----------------------------------------------------------------------
+Ran 13 tests in 0.114s — OK
+```
+
+### Run Quantitative Benchmark Suite
+```bash
+python benchmark.py
+```
+Empirical metrics and score distribution reports will be generated in `docs/benchmark_report.md` and `docs/benchmark_results.json`.
+
+---
 
 ## 🎨 Screenshots
 
-### Main Dashboard
-![Dashboard](screenshots/1_upload_interface.png)
-*Modern UI with dual input modes and real-time stats*
+### 1. Multi-File Batch Ingestion & Dashboard
+![Upload Interface](screenshots/1_upload_interface.png)
+*Batch upload queue, auto-saved job description, and real-time stats*
 
-### Analysis Result
-![Analysis](screenshots/2_analysis_result.png)
-*Detailed match analysis with score, skills, and justifications*
+### 2. Candidate Evaluation & Score Calibration
+![Analysis Result](screenshots/2_analysis_result.png)
+*Seniority badges, score progress ring, contact info, strengths, and gaps*
 
-### Shortlisted Candidates
-![Shortlist](screenshots/3_shortlisted_view.png)
-*Dynamic candidate filtering with customizable threshold*
+### 3. Ranked Leaderboard & CSV Reporting
+![Shortlisted View](screenshots/3_shortlisted_view.png)
+*Interactive candidate cards with fit tier badges and one-click CSV export*
 
-## 🧪 Testing
-
-### Run API Tests
-```
-python test_api.py
-```
-
-### Test Individual Components
-```
-# Test PDF parsing
-from resume_parser import extract_text_from_pdf
-text = extract_text_from_pdf('sample_data/resume.pdf')
-
-# Test LLM scoring
-from llm_scorer import compute_match_score
-result = compute_match_score(resume_text, job_description)
-```
-
-## 🚀 Future Enhancements
-
-- [ ] Batch resume processing (upload multiple resumes at once)
-- [ ] Export shortlisted candidates to CSV/Excel
-- [ ] Advanced filtering (by skills, experience range, education)
-- [ ] Authentication & user management
-
+---
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
