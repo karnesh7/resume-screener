@@ -105,9 +105,24 @@ function animateScoreRing(score) {
    Display Analysis Result
 ═══════════════════════════════════════════ */
 function displayResult(data) {
-    const analysis = data.match_analysis;
-    const sd       = data.structured_data;
-    const name     = data.candidate_name || 'Unknown';
+    const analysis = data.match_analysis || {
+        score: data.score,
+        justification: data.justification,
+        strengths: data.strengths,
+        gaps: data.gaps
+    };
+    const sd = data.structured_data || {
+        candidate_name: data.candidate_name,
+        experience_years: data.experience_years,
+        education: data.education,
+        seniority_level: data.seniority_level,
+        work_history_summary: data.work_history_summary,
+        projects_summary: data.projects_summary,
+        skills: data.skills,
+        email: data.email,
+        phone: data.phone
+    };
+    const name = data.candidate_name || sd.candidate_name || 'Unknown';
 
     // Avatar
     const avatar = document.getElementById('resultAvatar');
@@ -127,6 +142,35 @@ function displayResult(data) {
         chip.style.display = 'inline';
     } else {
         chip.style.display = 'none';
+    }
+
+    const timeBadge = document.getElementById('screenedTime');
+    if (timeBadge) {
+        timeBadge.textContent = data.time_ago || 'Screened just now';
+        timeBadge.style.display = 'inline';
+    }
+
+    // Contact info
+    const contactWrap = document.getElementById('resultContact');
+    const emailEl = document.getElementById('resultEmail');
+    const phoneEl = document.getElementById('resultPhone');
+    let hasContact = false;
+    if (sd.email) {
+        emailEl.textContent = `✉ ${sd.email}`;
+        emailEl.style.display = 'inline-flex';
+        hasContact = true;
+    } else {
+        emailEl.style.display = 'none';
+    }
+    if (sd.phone) {
+        phoneEl.textContent = `📞 ${sd.phone}`;
+        phoneEl.style.display = 'inline-flex';
+        hasContact = true;
+    } else {
+        phoneEl.style.display = 'none';
+    }
+    if (contactWrap) {
+        contactWrap.style.display = hasContact ? 'flex' : 'none';
     }
 
     // Score ring
@@ -149,6 +193,18 @@ function displayResult(data) {
     // Work history
     document.getElementById('workHistory').textContent =
         sd.work_history_summary || 'No work history summary available.';
+
+    // Projects summary
+    const projSection = document.getElementById('projectsSection');
+    const projSummary = document.getElementById('projectsSummary');
+    if (projSection && projSummary) {
+        if (sd.projects_summary && sd.projects_summary.trim()) {
+            projSummary.textContent = sd.projects_summary;
+            projSection.style.display = 'flex';
+        } else {
+            projSection.style.display = 'none';
+        }
+    }
 
     // Justification
     document.getElementById('justification').textContent = analysis.justification;
@@ -174,6 +230,17 @@ function displayResult(data) {
     const card = document.getElementById('resultCard');
     card.style.display = 'block';
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function loadCandidateDetails(resumeId) {
+    try {
+        const res = await fetch(`/resume/${resumeId}`);
+        if (!res.ok) throw new Error('Could not fetch candidate details');
+        const data = await res.json();
+        displayResult(data);
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
 }
 
 /* ═══════════════════════════════════════════
@@ -255,6 +322,9 @@ document.getElementById('uploadForm').addEventListener('submit', async e => {
 function createCandidateCard(candidate, rank) {
     const card    = document.createElement('div');
     card.className = 'candidate-card';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.title = 'Click to view candidate details';
 
     const initials  = getInitials(candidate.candidate_name);
     const bgColor   = avatarColor(candidate.candidate_name);
@@ -262,6 +332,10 @@ function createCandidateCard(candidate, rank) {
     const barWidth  = `${Math.round(candidate.score * 10)}%`;
     const exp       = candidate.experience_years > 0 ? `${candidate.experience_years} yrs` : '—';
     const edu       = candidate.education || '—';
+    const timeAgo   = candidate.time_ago || '';
+    const seniority = candidate.seniority_level
+        ? `<span class="candidate-seniority">${candidate.seniority_level}</span>`
+        : '';
 
     let rankClass = '';
     if (rank === 1) rankClass = 'rank-1';
@@ -272,11 +346,17 @@ function createCandidateCard(candidate, rank) {
         .map(s => `<span class="skill-tag">${s}</span>`).join('');
 
     card.innerHTML = `
-        <div class="candidate-rank ${rankClass}">#${rank}</div>
+        <div class="candidate-rank-row">
+            <div class="candidate-rank ${rankClass}">#${rank}</div>
+            ${timeAgo ? `<span class="candidate-time">${timeAgo}</span>` : ''}
+        </div>
         <div class="candidate-top">
             <div class="candidate-avatar" style="background:${bgColor}">${initials}</div>
             <div class="candidate-info-block">
-                <div class="candidate-name-text">${candidate.candidate_name}</div>
+                <div class="candidate-name-row">
+                    <span class="candidate-name-text">${candidate.candidate_name}</span>
+                    ${seniority}
+                </div>
                 <div class="candidate-sub">${exp} · ${edu}</div>
             </div>
         </div>
@@ -288,6 +368,10 @@ function createCandidateCard(candidate, rank) {
         </div>
         ${chips ? `<div class="candidate-chips">${chips}</div>` : ''}
     `;
+
+    card.addEventListener('click', () => {
+        if (candidate.id) loadCandidateDetails(candidate.id);
+    });
 
     return card;
 }
