@@ -1,16 +1,41 @@
 // ================================================
-// Utilities
+// Utilities & Notifications
 // ================================================
-function showToast(message, type = 'success') {
+function showToast(message, type = 'success', duration = 3800) {
     const container = document.getElementById('toastContainer');
+    if (!container) return;
+
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.innerHTML = `<div class="toast-dot"></div><span>${message}</span>`;
-    container.appendChild(toast);
-    setTimeout(() => {
+
+    let iconSvg = '';
+    if (type === 'success') {
+        iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>';
+    } else if (type === 'error') {
+        iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    } else if (type === 'warning') {
+        iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    } else {
+        iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    }
+
+    toast.innerHTML = `
+        <div class="toast-icon">${iconSvg}</div>
+        <div class="toast-message">${message}</div>
+        <button type="button" class="toast-close" title="Dismiss">×</button>
+    `;
+
+    const closeBtn = toast.querySelector('.toast-close');
+    const removeToast = () => {
         toast.classList.add('toast-out');
         setTimeout(() => toast.remove(), 320);
-    }, 3500);
+    };
+    closeBtn.addEventListener('click', removeToast);
+
+    container.appendChild(toast);
+    if (duration > 0) {
+        setTimeout(removeToast, duration);
+    }
 }
 
 function getInitials(name) {
@@ -27,8 +52,58 @@ function avatarColor(name) {
 
 function scoreColor(score) {
     if (score >= 7.5) return 'var(--green)';
-    if (score >= 5)   return 'var(--amber)';
+    if (score >= 5.0) return 'var(--amber)';
     return 'var(--red)';
+}
+
+function getScoreTier(score) {
+    if (score >= 7.5) return { label: 'Strong Fit', className: 'tier-strong', color: 'var(--green)' };
+    if (score >= 5.0) return { label: 'Moderate Fit', className: 'tier-moderate', color: 'var(--amber)' };
+    return { label: 'Low Fit', className: 'tier-low', color: 'var(--red)' };
+}
+
+/* ═══════════════════════════════════════════
+   JD Persistence & Session Memory
+═══════════════════════════════════════════ */
+const JD_STORAGE_KEY = 'resume_screener_saved_jd';
+
+function initJdPersistence() {
+    const jdTextarea = document.getElementById('jobDescriptionText');
+    const clearBtn = document.getElementById('clearJdBtn');
+    const notice = document.getElementById('jdPersistNotice');
+    if (!jdTextarea) return;
+
+    // Restore on initial load
+    const saved = localStorage.getItem(JD_STORAGE_KEY);
+    if (saved && saved.trim()) {
+        jdTextarea.value = saved;
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+        if (notice) notice.style.display = 'inline-flex';
+    }
+
+    // Save automatically on input
+    jdTextarea.addEventListener('input', () => {
+        const val = jdTextarea.value;
+        if (val.trim()) {
+            localStorage.setItem(JD_STORAGE_KEY, val);
+            if (clearBtn) clearBtn.style.display = 'inline-block';
+            if (notice) notice.style.display = 'inline-flex';
+        } else {
+            localStorage.removeItem(JD_STORAGE_KEY);
+            if (clearBtn) clearBtn.style.display = 'none';
+            if (notice) notice.style.display = 'none';
+        }
+    });
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            jdTextarea.value = '';
+            localStorage.removeItem(JD_STORAGE_KEY);
+            clearBtn.style.display = 'none';
+            if (notice) notice.style.display = 'none';
+            showToast('Job description cleared', 'info', 2000);
+        });
+    }
 }
 
 /* ═══════════════════════════════════════════
@@ -89,16 +164,25 @@ setupDropZone('jdDropZone',     'jobDescriptionFile', 'jdFilePreview',     'jdFi
 setupDropZone('resumeDropZone', 'resumeFileInput',    'resumeFilePreview', 'resumeFileName');
 
 /* ═══════════════════════════════════════════
-   Score Ring
+   Score Ring & Threshold Visualisation
 ═══════════════════════════════════════════ */
 function animateScoreRing(score) {
     const fill = document.getElementById('scoreRingFill');
     const text = document.getElementById('scoreBadge');
+    const tierPill = document.getElementById('scoreTierPill');
     const circ = 175.9; // 2 * π * 28
+
+    const tier = getScoreTier(score);
+
     fill.style.strokeDashoffset = circ * (1 - score / 10);
-    fill.style.stroke = scoreColor(score);
+    fill.style.stroke = tier.color;
     text.textContent  = score.toFixed(1);
-    text.style.color  = scoreColor(score);
+    text.style.color  = tier.color;
+
+    if (tierPill) {
+        tierPill.textContent = tier.label;
+        tierPill.className = `score-tier-pill ${tier.className}`;
+    }
 }
 
 /* ═══════════════════════════════════════════
@@ -173,7 +257,7 @@ function displayResult(data) {
         contactWrap.style.display = hasContact ? 'flex' : 'none';
     }
 
-    // Score ring
+    // Score ring & tier
     animateScoreRing(analysis.score);
 
     // Skills
@@ -288,22 +372,21 @@ document.getElementById('uploadForm').addEventListener('submit', async e => {
 
         const res = await fetch('/upload-resume', { method: 'POST', body: formData });
         if (!res.ok) {
-            const err = await res.json();
+            const err = await res.json().catch(() => ({ detail: 'Upload failed' }));
             throw new Error(err.detail || 'Upload failed');
         }
 
         const data = await res.json();
         displayResult(data);
         showToast(
-            `${data.candidate_name} — ${data.match_analysis.score.toFixed(1)}/10`,
+            `${data.candidate_name} scored ${data.match_analysis.score.toFixed(1)}/10`,
             'success'
         );
 
         // Refresh leaderboard after a short delay
         setTimeout(loadShortlisted, 800);
 
-        // Reset file inputs
-        clearFile('jd');
+        // Reset resume file input only (keep JD for continuous screening)
         clearFile('resume');
 
     } catch (err) {
@@ -329,6 +412,7 @@ function createCandidateCard(candidate, rank) {
     const initials  = getInitials(candidate.candidate_name);
     const bgColor   = avatarColor(candidate.candidate_name);
     const color     = scoreColor(candidate.score);
+    const tier      = getScoreTier(candidate.score);
     const barWidth  = `${Math.round(candidate.score * 10)}%`;
     const exp       = candidate.experience_years > 0 ? `${candidate.experience_years} yrs` : '—';
     const edu       = candidate.education || '—';
@@ -365,6 +449,7 @@ function createCandidateCard(candidate, rank) {
                 <div class="score-bar-fill" style="width:${barWidth}; background:${color};"></div>
             </div>
             <span class="score-num" style="color:${color}">${candidate.score.toFixed(1)}</span>
+            <span class="candidate-tier-pill ${tier.className}">${tier.label}</span>
         </div>
         ${chips ? `<div class="candidate-chips">${chips}</div>` : ''}
     `;
@@ -447,4 +532,7 @@ function animateCounter(id, end, decimals = 0, duration = 750) {
 /* ═══════════════════════════════════════════
    Init
 ═══════════════════════════════════════════ */
-document.addEventListener('DOMContentLoaded', loadShortlisted);
+document.addEventListener('DOMContentLoaded', () => {
+    initJdPersistence();
+    loadShortlisted();
+});

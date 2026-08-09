@@ -284,6 +284,45 @@ body {
     margin-bottom: 9px;
 }
 
+.label-with-action {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-text-action {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+}
+
+.btn-text-action:hover {
+    color: #ef4444;
+    background-color: rgba(239, 68, 68, 0.1);
+}
+
+.form-hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 5px;
+}
+
+.jd-persist-notice {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 500;
+}
+
 label {
     font-size: 0.82rem;
     font-weight: 600;
@@ -619,12 +658,59 @@ textarea:focus {
     border-radius: 6px;
 }
 
-/* Score Ring */
+/* Score Ring & Display */
+.score-display-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
 .score-ring-wrap {
     position: relative;
     width: 72px;
     height: 72px;
     flex-shrink: 0;
+}
+
+.score-tier-pill {
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border: 1px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.candidate-tier-pill {
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border: 1px solid transparent;
+    margin-left: auto;
+}
+
+.tier-strong {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+.tier-moderate {
+    background-color: rgba(245, 158, 11, 0.15);
+    color: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.3);
+}
+
+.tier-low {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.3);
 }
 
 .score-ring {
@@ -1021,7 +1107,7 @@ textarea:focus {
     right: 24px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     z-index: 9999;
     pointer-events: none;
 }
@@ -1032,30 +1118,60 @@ textarea:focus {
     gap: 10px;
     padding: 12px 16px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     background-color: #111827;
     color: #e2e8f0;
     font-size: 0.83rem;
     font-weight: 500;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-    animation: slideInRight 0.3s ease both;
-    min-width: 240px;
-    max-width: 360px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+    animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    min-width: 260px;
+    max-width: 400px;
     pointer-events: all;
+    backdrop-filter: blur(12px);
 }
 
-.toast.success { border-color: rgba(16, 185, 129, 0.3); }
-.toast.error   { border-color: rgba(239, 68, 68, 0.3); }
+.toast.success { border-color: rgba(16, 185, 129, 0.4); background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), #111827); }
+.toast.error   { border-color: rgba(239, 68, 68, 0.4); background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), #111827); }
+.toast.warning { border-color: rgba(245, 158, 11, 0.4); background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), #111827); }
+.toast.info    { border-color: rgba(59, 130, 246, 0.4); background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), #111827); }
 
-.toast-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
+.toast-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
-.toast.success .toast-dot { background-color: #10b981; box-shadow: 0 0 7px #10b981; }
-.toast.error   .toast-dot { background-color: #ef4444; box-shadow: 0 0 7px #ef4444; }
+.toast.success .toast-icon { color: #10b981; }
+.toast.error   .toast-icon { color: #ef4444; }
+.toast.warning .toast-icon { color: #f59e0b; }
+.toast.info    .toast-icon { color: #3b82f6; }
+
+.toast-message {
+    flex: 1;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.toast-close {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 5px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease;
+}
+
+.toast-close:hover {
+    color: #e2e8f0;
+}
 
 .toast-out {
     animation: slideOutRight 0.3s ease forwards;
