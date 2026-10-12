@@ -23,20 +23,20 @@ print("Gemini API initialized")
 EXTRACTION_MODEL = os.getenv("EXTRACTION_MODEL", "gemini-3.1-flash-lite")
 EXTRACTION_FALLBACKS = [
     "gemini-3.5-flash-lite",
-    "gemini-2.0-flash-lite",
-    "gemini-2.0-flash",
-    "gemini-3.6-flash",
+    "gemini-flash-lite-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
     "gemini-2.5-flash",
 ]
 
 # Stage 2: Smart, context-aware candidate evaluation & reasoning (Best-in-class)
 EVALUATION_MODEL = os.getenv("EVALUATION_MODEL", os.getenv("GEMINI_MODEL", "gemini-3.6-flash"))
 EVALUATION_FALLBACKS = [
+    "gemini-3.6-flash",
     "gemini-2.5-flash",
-    "gemini-3.1-pro-preview",
+    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
-    "gemini-2.0-flash",
 ]
 # ─────────────────────────────────────────────
 
