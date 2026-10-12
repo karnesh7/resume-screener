@@ -10,13 +10,17 @@ import datetime
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
 
-from resume_parser import (
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from src.resume_parser import (
     extract_text_from_pdf,
     extract_structured_data,
     extract_name,
     extract_skills
 )
-from llm_scorer import (
+from src.llm_scorer import (
     extract_resume_data,
     compute_match_score,
     EXTRACTION_MODEL,
@@ -30,7 +34,7 @@ def run_benchmark():
     print("=" * 60)
 
     # 1. Load JD
-    jd_path = "sample_data/sample_job_description.txt"
+    jd_path = os.path.join(REPO_ROOT, "sample_data", "sample_job_description.txt")
     if not os.path.exists(jd_path):
         raise FileNotFoundError(f"Job description not found at {jd_path}")
     
@@ -38,9 +42,9 @@ def run_benchmark():
         jd_text = f.read()
 
     # 2. Discover test resumes
-    pdf_files = sorted(glob.glob("sample_data/*.pdf"))
+    pdf_files = sorted(glob.glob(os.path.join(REPO_ROOT, "sample_data", "*.pdf")))
     if not pdf_files:
-        raise FileNotFoundError("No sample PDF resumes found in sample_data/")
+        raise FileNotFoundError(f"No sample PDF resumes found in {os.path.join(REPO_ROOT, 'sample_data')}")
 
     print(f"Found {len(pdf_files)} test resumes in sample_data/")
 
@@ -184,8 +188,7 @@ def run_benchmark():
     }
 
     # Save JSON results
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    docs_dir = os.path.join(base_dir, "docs")
+    docs_dir = os.path.join(REPO_ROOT, "docs")
     os.makedirs(docs_dir, exist_ok=True)
     json_path = os.path.join(docs_dir, "benchmark_results.json")
     with open(json_path, "w", encoding="utf-8") as f:

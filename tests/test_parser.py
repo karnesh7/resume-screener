@@ -1,5 +1,5 @@
 import unittest
-from resume_parser import (
+from src.resume_parser import (
     extract_skills,
     extract_experience,
     extract_education,

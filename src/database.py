@@ -1,3 +1,4 @@
+import os
 import datetime
 import sqlite3
 from sqlalchemy import create_engine, Column, Integer, String, Float, JSON, DateTime, text
@@ -27,7 +28,8 @@ class Resume(Base):
     gaps = Column(JSON)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
-DB_PATH = "./resumes.db"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_PATH = os.path.join(BASE_DIR, "resumes.db")
 engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

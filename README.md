@@ -106,13 +106,18 @@ An intelligent, production-grade AI resume screening system that parses resumes,
 
 ```
 resume-screener/
-├── app.py                     # FastAPI routes, batch upload, health & CSV export
-├── database.py                # SQLAlchemy Resume model & schema auto-migrations
-├── llm_scorer.py              # Two-stage Gemini evaluation pipeline & prompt schemas
-├── resume_parser.py           # PDF text extraction & regex parsers
-├── benchmark.py               # Empirical benchmarking & performance measurement
+├── app.py                     # FastAPI application entrypoint, routes, & CSV export
 ├── requirements.txt           # Python dependencies
 ├── README.md                  # Project documentation & architecture overview
+│
+├── src/                       # Core application package
+│   ├── __init__.py            # Module exports & package initialization
+│   ├── database.py            # SQLAlchemy Resume model & schema auto-migrations
+│   ├── llm_scorer.py          # Two-stage Gemini evaluation pipeline & prompt schemas
+│   └── resume_parser.py       # PDF text extraction & regex parsers
+│
+├── scripts/                   # Utility & evaluation scripts
+│   └── benchmark.py           # Empirical benchmarking & performance measurement
 │
 ├── docs/                      # Benchmark logs & improvement documentation
 │   ├── benchmark_report.md    # Detailed empirical benchmark results
@@ -217,7 +222,7 @@ Ran 13 tests in 0.114s — OK
 
 ### Run Quantitative Benchmark Suite
 ```bash
-python benchmark.py
+python scripts/benchmark.py
 ```
 Empirical metrics and score distribution reports will be generated in `docs/benchmark_report.md` and `docs/benchmark_results.json`.
 

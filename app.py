@@ -10,19 +10,19 @@ import io
 import csv
 import datetime
 from contextlib import asynccontextmanager
-from resume_parser import (
+from src.resume_parser import (
     extract_text_from_pdf,
     extract_structured_data,
     extract_name
 )
-from llm_scorer import (
+from src.llm_scorer import (
     extract_resume_data,
     compute_match_score,
     compute_heuristic_match,
     EXTRACTION_MODEL,
     EVALUATION_MODEL
 )
-from database import SessionLocal, Resume, init_db
+from src.database import SessionLocal, Resume, init_db
 
 
 def format_time_ago(dt: Optional[datetime.datetime]) -> str:
