@@ -117,7 +117,8 @@ resume-screener/
 │   └── resume_parser.py       # PDF text extraction & regex parsers
 │
 ├── scripts/                   # Utility & evaluation scripts
-│   └── benchmark.py           # Empirical benchmarking & performance measurement
+│   ├── benchmark.py           # Empirical benchmarking & performance measurement
+│   └── check_models.py        # Live Gemini model discovery & fallback updater
 │
 ├── docs/                      # Benchmark logs & improvement documentation
 │   ├── benchmark_report.md    # Detailed empirical benchmark results
@@ -225,6 +226,15 @@ Ran 13 tests in 0.114s — OK
 python scripts/benchmark.py
 ```
 Empirical metrics and score distribution reports will be generated in `docs/benchmark_report.md` and `docs/benchmark_results.json`.
+
+### Inspect & Auto-Update Active Gemini Models
+```bash
+# Discover live Gemini models and test real-time latency
+python scripts/check_models.py
+
+# Update fallback lists in src/llm_scorer.py with healthy models
+python scripts/check_models.py --apply
+```
 
 ---
 
