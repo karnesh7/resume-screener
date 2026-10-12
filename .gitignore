@@ -204,3 +204,6 @@ resumes.db
 # Uploaded resume files — runtime data, not source code
 /uploads/*
 !uploads/.gitkeep
+
+# Personal notes
+notes/
