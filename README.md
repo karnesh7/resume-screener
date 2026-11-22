@@ -225,10 +225,10 @@ python scripts/check_models.py
 | Method | Endpoint | Auth | Description | Key Payload / Query Params |
 | :--- | :--- | :---: | :--- | :--- |
 | **`GET`** | `/health` | Public | Diagnostic health check & active model status | None |
-| **`POST`**| `/upload-resume` | Public | Screen single resume (PDF file or raw text) | `file` (PDF) or `resume_text`, `job_description` |
-| **`POST`**| `/batch-upload` | Public | Screen multiple PDF resumes simultaneously | `files` (`List[UploadFile]`), `job_description` |
+| **`POST`**| `/upload-resume` | Public | Screen single resume (PDF file or raw text) | `file` (PDF) or `resume_text`, `job_description` (text or PDF/TXT file) |
+| **`POST`**| `/batch-upload` | Public | Screen multiple PDF resumes simultaneously | `files` (`List[UploadFile]`), `job_description` (text or PDF/TXT file) |
 | **`GET`** | `/shortlisted` | Public | Retrieve ranked candidates | `min_score` (optional float, default: `6.0`) |
-| **`GET`** | `/resume/{id}` | Public | Detailed candidate analysis & profile | `resume_id` (integer path parameter) |
+| **`GET`** | `/resume/{resume_id}` | Public | Detailed candidate analysis & profile | `resume_id` (integer path parameter) |
 | **`GET`** | `/export-csv` | Public | Download complete screening report as CSV | `min_score` (optional float filter) |
 | **`POST`**| `/reanalyze-all`| Public | Batch re-evaluate stored candidates against new JD| `job_description` (string) |
 | **`DELETE`**| `/reset` | Public | Clear all candidate database records | None |
