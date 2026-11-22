@@ -1,7 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
-from fastapi.responses import JSONResponse, HTMLResponse, Response
+from fastapi.responses import JSONResponse, HTMLResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 import shutil
@@ -107,7 +106,6 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
-templates = Jinja2Templates(directory="templates")
 
 app.add_middleware(
     CORSMiddleware,
@@ -119,10 +117,10 @@ app.add_middleware(
 os.makedirs("uploads", exist_ok=True)
 
 
-@app.get("/", response_class=HTMLResponse)
-async def home(request: Request):
+@app.get("/", response_class=FileResponse)
+async def home():
     """Serve the frontend"""
-    return templates.TemplateResponse(request=request, name="index.html")
+    return FileResponse("static/index.html")
 
 
 @app.get("/health")
